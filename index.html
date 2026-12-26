@@ -1,0 +1,1386 @@
+<!DOCTYPE html>
+<html lang="ru" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Пинг-Понг Клуб — Учёт столов и смен</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter & JetBrains Mono -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        mono: ['JetBrains Mono', 'monospace'],
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        @keyframes pulse-dot {
+            0%, 100% { opacity: 1; transform: scale(1); }
+            50% { opacity: 0.45; transform: scale(1.18); }
+        }
+        .animate-pulse-dot {
+            animation: pulse-dot 1.8s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+        }
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: #0f172a; }
+        ::-webkit-scrollbar-thumb { background: #334155; border-radius: 9999px; }
+        ::-webkit-scrollbar-thumb:hover { background: #475569; }
+    </style>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen flex flex-col font-sans selection:bg-orange-500 selection:text-white">
+
+    <!-- Уведомление (Toast) -->
+    <div id="toast" class="fixed bottom-5 right-5 z-[100] hidden items-center gap-2.5 bg-slate-800 border border-slate-700 text-white px-4 py-3 rounded-xl shadow-2xl text-sm font-medium transition-all">
+        <i data-lucide="check-circle" class="w-4 h-4 text-emerald-400"></i>
+        <span id="toast-text">Готово</span>
+    </div>
+
+    <!-- Верхняя панель -->
+    <header class="bg-slate-900/90 backdrop-blur-md border-b border-slate-800 sticky top-0 z-30">
+        <div class="max-w-7xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+            <!-- Логотип и статус синхронизации -->
+            <div class="flex items-center gap-3">
+                <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-orange-500 to-amber-600 flex items-center justify-center shadow-lg shadow-orange-500/20 shrink-0">
+                    <svg class="w-6 h-6 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <circle cx="10" cy="10" r="6"></circle>
+                        <path d="M14.5 14.5L20 20"></path>
+                        <circle cx="19" cy="6" r="2" fill="currentColor"></circle>
+                    </svg>
+                </div>
+                <div>
+                    <div class="flex items-center gap-2">
+                        <h1 class="text-base sm:text-lg font-bold tracking-tight text-white leading-none">Пинг-Понг Клуб</h1>
+                        <span id="sync-badge" class="inline-flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 rounded-full bg-slate-800 text-slate-400 border border-slate-700">
+                            <span class="w-1.5 h-1.5 rounded-full bg-amber-400"></span>
+                            Подключение...
+                        </span>
+                    </div>
+                    <p class="text-[11px] sm:text-xs text-slate-400 mt-1 flex flex-wrap items-center gap-x-2">
+                        <span>День: <strong id="header-day-rate" class="text-sky-400">200 сом/ч</strong></span>
+                        <span class="text-slate-600">|</span>
+                        <span>С <strong id="header-switch-hour" class="text-slate-200">17:00</strong>: <strong id="header-evening-rate" class="text-orange-400">300 сом/ч</strong></span>
+                    </p>
+                </div>
+            </div>
+
+            <!-- Правая часть -->
+            <div class="flex items-center gap-2">
+                <div class="hidden md:flex items-center gap-2 bg-slate-800/80 px-3 py-2 rounded-xl border border-slate-700/60 text-xs sm:text-sm font-mono text-slate-200">
+                    <i data-lucide="clock" class="w-4 h-4 text-slate-400"></i>
+                    <span id="live-clock">00:00:00</span>
+                </div>
+                <button onclick="openCatalogModal()" class="flex items-center gap-1.5 bg-slate-800 hover:bg-slate-700 active:scale-95 text-slate-200 px-3 py-2 rounded-xl border border-slate-700 transition-all text-xs sm:text-sm font-medium">
+                    <i data-lucide="shopping-bag" class="w-4 h-4 text-amber-400"></i>
+                    <span class="hidden sm:inline">Допы</span>
+                </button>
+                <button onclick="openSettingsModal()" class="flex items-center gap-1.5 bg-slate-800 hover:bg-slate-700 active:scale-95 text-slate-200 px-3 py-2 rounded-xl border border-slate-700 transition-all text-xs sm:text-sm font-medium">
+                    <i data-lucide="settings" class="w-4 h-4 text-orange-400"></i>
+                    <span class="hidden sm:inline">Тарифы и правила</span>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Основной контент -->
+    <main class="flex-1 max-w-7xl w-full mx-auto px-4 py-5 space-y-6">
+
+        <!-- Панель статистики за смену -->
+        <section class="grid grid-cols-2 lg:grid-cols-5 gap-3">
+            <!-- Общая выручка -->
+            <div class="col-span-2 lg:col-span-1 bg-slate-900 border border-slate-800 rounded-2xl p-4 flex items-center justify-between">
+                <div>
+                    <p class="text-xs font-medium text-slate-400">Общая выручка</p>
+                    <p class="text-2xl font-extrabold text-emerald-400 mt-1 font-mono">
+                        <span id="stat-total">0</span> <span class="text-xs font-sans font-semibold text-emerald-500/80">сом</span>
+                    </p>
+                </div>
+                <div class="w-10 h-10 rounded-xl bg-emerald-500/10 flex items-center justify-center text-emerald-400">
+                    <i data-lucide="wallet" class="w-5 h-5"></i>
+                </div>
+            </div>
+
+            <!-- Наличные -->
+            <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 flex items-center justify-between">
+                <div>
+                    <p class="text-xs font-medium text-slate-400">Наличные</p>
+                    <p class="text-xl font-bold text-white mt-1 font-mono">
+                        <span id="stat-cash">0</span> <span class="text-xs font-sans text-slate-500">с</span>
+                    </p>
+                </div>
+                <div class="w-9 h-9 rounded-xl bg-slate-800 flex items-center justify-center text-emerald-400">
+                    <i data-lucide="banknote" class="w-4 h-4"></i>
+                </div>
+            </div>
+
+            <!-- MegaPay / QR -->
+            <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 flex items-center justify-between">
+                <div>
+                    <p class="text-xs font-medium text-slate-400">MegaPay / QR</p>
+                    <p class="text-xl font-bold text-sky-400 mt-1 font-mono">
+                        <span id="stat-card">0</span> <span class="text-xs font-sans text-slate-500">с</span>
+                    </p>
+                </div>
+                <div class="w-9 h-9 rounded-xl bg-sky-500/10 flex items-center justify-center text-sky-400">
+                    <i data-lucide="qr-code" class="w-4 h-4"></i>
+                </div>
+            </div>
+
+            <!-- Долг -->
+            <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 flex items-center justify-between">
+                <div>
+                    <p class="text-xs font-medium text-slate-400">Долг</p>
+                    <p class="text-xl font-bold text-rose-400 mt-1 font-mono">
+                        <span id="stat-debt">0</span> <span class="text-xs font-sans text-slate-500">с</span>
+                    </p>
+                </div>
+                <div class="w-9 h-9 rounded-xl bg-rose-500/10 flex items-center justify-center text-rose-400">
+                    <i data-lucide="alert-circle" class="w-4 h-4"></i>
+                </div>
+            </div>
+
+            <!-- Завершено игр -->
+            <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 flex items-center justify-between">
+                <div>
+                    <p class="text-xs font-medium text-slate-400">Игр / Активно</p>
+                    <p class="text-xl font-bold text-slate-200 mt-1 font-mono">
+                        <span id="stat-games">0</span> <span class="text-xs font-sans text-orange-400 font-semibold">/ <span id="stat-active">0</span> акт.</span>
+                    </p>
+                </div>
+                <div class="w-9 h-9 rounded-xl bg-orange-500/10 flex items-center justify-center text-orange-400">
+                    <i data-lucide="activity" class="w-4 h-4"></i>
+                </div>
+            </div>
+        </section>
+
+        <!-- Сетка из 4 столов -->
+        <section>
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+                <h2 class="text-base sm:text-lg font-bold text-white flex items-center gap-2">
+                    <i data-lucide="layout-grid" class="w-5 h-5 text-orange-400"></i>
+                    Игровые столы
+                </h2>
+                <div id="current-tariff-pill" class="text-xs font-semibold px-3 py-1 rounded-full border flex items-center gap-1.5 bg-slate-900 border-slate-800">
+                    <span class="w-2 h-2 rounded-full bg-sky-400"></span>
+                    Сейчас действует: ...
+                </div>
+            </div>
+
+            <div id="tables-grid" class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <!-- Карточки столов рендерятся через JS -->
+            </div>
+        </section>
+
+        <!-- История игр за смену -->
+        <section class="bg-slate-900 border border-slate-800 rounded-2xl overflow-hidden shadow-sm">
+            <div class="p-4 border-b border-slate-800 flex flex-wrap items-center justify-between gap-3">
+                <div class="flex items-center gap-2">
+                    <i data-lucide="history" class="w-5 h-5 text-slate-400"></i>
+                    <h2 class="text-base sm:text-lg font-bold text-white">История игр за смену</h2>
+                </div>
+                <div class="flex flex-wrap items-center gap-2">
+                    <button onclick="copyShiftReport()" id="copy-report-btn" class="flex items-center gap-1.5 text-xs font-medium text-emerald-300 hover:text-emerald-200 bg-emerald-500/10 hover:bg-emerald-500/20 border border-emerald-500/20 px-3 py-2 rounded-xl transition-colors">
+                        <i data-lucide="copy" class="w-3.5 h-3.5"></i>
+                        <span>Скопировать отчёт</span>
+                    </button>
+                    <button onclick="exportCSV()" id="export-csv-btn" class="flex items-center gap-1.5 text-xs font-medium text-sky-300 hover:text-sky-200 bg-sky-500/10 hover:bg-sky-500/20 border border-sky-500/20 px-3 py-2 rounded-xl transition-colors">
+                        <i data-lucide="download" class="w-3.5 h-3.5"></i>
+                        <span>CSV</span>
+                    </button>
+                    <button onclick="openClearHistoryModal()" id="clear-history-btn" class="flex items-center gap-1.5 text-xs font-medium text-rose-400 hover:text-rose-300 bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/20 px-3 py-2 rounded-xl transition-colors">
+                        <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                        <span>Новая смена</span>
+                    </button>
+                </div>
+            </div>
+
+            <div class="overflow-x-auto">
+                <table class="w-full text-left border-collapse min-w-[680px]">
+                    <thead>
+                        <tr class="bg-slate-950/60 text-[11px] uppercase tracking-wider text-slate-400 border-b border-slate-800">
+                            <th class="py-3 px-4 font-semibold">Стол</th>
+                            <th class="py-3 px-4 font-semibold">Время</th>
+                            <th class="py-3 px-4 font-semibold">Разбивка (День / Вечер)</th>
+                            <th class="py-3 px-4 font-semibold">Допы / Скидка</th>
+                            <th class="py-3 px-4 font-semibold">Оплата</th>
+                            <th class="py-3 px-4 font-semibold text-right">Итог</th>
+                        </tr>
+                    </thead>
+                    <tbody id="history-tbody" class="divide-y divide-slate-800/70 text-sm"></tbody>
+                </table>
+                <div id="history-empty" class="py-10 px-4 text-center text-slate-500">
+                    <i data-lucide="inbox" class="w-9 h-9 mx-auto mb-2 opacity-40"></i>
+                    <p class="text-sm">Завершённых игр пока нет.</p>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <!-- Модальное окно: Завершение стола и расчёт -->
+    <div id="checkout-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/85 backdrop-blur-sm p-3 sm:p-4 overflow-y-auto">
+        <div class="bg-slate-900 border border-slate-700 rounded-2xl max-w-lg w-full p-5 sm:p-6 shadow-2xl my-auto">
+            <div class="flex items-center justify-between mb-4">
+                <div>
+                    <h3 class="text-xl font-bold text-white" id="co-title">Закрытие стола</h3>
+                    <p class="text-xs text-slate-400 mt-0.5" id="co-times">00:00 — 00:00</p>
+                </div>
+                <button onclick="closeCheckoutModal()" class="text-slate-400 hover:text-white p-1.5 rounded-lg bg-slate-800">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+
+            <!-- Разбивка времени -->
+            <div class="bg-slate-950 rounded-xl p-4 border border-slate-800 space-y-2 text-sm mb-4">
+                <div class="flex justify-between">
+                    <span class="text-slate-400">Игровое время (без пауз):</span>
+                    <span class="font-mono font-semibold text-white" id="co-duration">00:00:00</span>
+                </div>
+                <div class="flex justify-between text-xs text-sky-400">
+                    <span id="co-day-label">День (200 сом/ч):</span>
+                    <span class="font-mono font-semibold" id="co-day-cost">0 сом</span>
+                </div>
+                <div class="flex justify-between text-xs text-orange-400">
+                    <span id="co-evening-label">Вечер (300 сом/ч):</span>
+                    <span class="font-mono font-semibold" id="co-evening-cost">0 сом</span>
+                </div>
+                <div class="flex justify-between text-xs text-slate-400 pt-1 border-t border-slate-800/80" id="co-rule-note-row">
+                    <span>Правило (мин. время / округление):</span>
+                    <span id="co-rule-note" class="text-slate-300">—</span>
+                </div>
+            </div>
+
+            <!-- Доппродажи в окне закрытия -->
+            <div class="mb-4">
+                <div class="flex items-center justify-between mb-2">
+                    <span class="text-xs font-semibold uppercase tracking-wider text-slate-400">Доппродажи</span>
+                    <span class="text-xs font-mono text-amber-400" id="co-addons-total">+0 сом</span>
+                </div>
+                <div id="co-addons-list" class="flex flex-wrap gap-1.5 mb-2"></div>
+                <div id="co-addons-picker" class="flex flex-wrap gap-1.5"></div>
+            </div>
+
+            <!-- Скидка -->
+            <div class="mb-4">
+                <span class="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-2">Скидка</span>
+                <div class="grid grid-cols-4 gap-2">
+                    <button type="button" onclick="setCheckoutDiscount(0)" data-disc="0" class="disc-btn py-2 rounded-xl text-xs font-bold border transition-all">0%</button>
+                    <button type="button" onclick="setCheckoutDiscount(10)" data-disc="10" class="disc-btn py-2 rounded-xl text-xs font-bold border transition-all">-10%</button>
+                    <button type="button" onclick="setCheckoutDiscount(20)" data-disc="20" class="disc-btn py-2 rounded-xl text-xs font-bold border transition-all">-20%</button>
+                    <button type="button" onclick="setCheckoutDiscount('custom')" data-disc="custom" class="disc-btn py-2 rounded-xl text-xs font-bold border transition-all">Свой</button>
+                </div>
+                <div id="co-custom-disc-wrap" class="hidden mt-2">
+                    <input type="number" id="co-custom-disc-input" min="0" max="100" placeholder="Процент скидки (напр. 15)" oninput="updateCheckoutTotals()" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white font-mono outline-none focus:border-orange-500">
+                </div>
+            </div>
+
+            <!-- Способ оплаты -->
+            <div class="mb-5">
+                <span class="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-2">Способ оплаты</span>
+                <div class="grid grid-cols-3 gap-2">
+                    <button type="button" onclick="setCheckoutPayment('cash')" data-pay="cash" class="pay-btn py-2.5 px-2 rounded-xl text-xs font-bold border flex flex-col items-center gap-1 transition-all">
+                        <i data-lucide="banknote" class="w-4 h-4"></i>
+                        Наличные
+                    </button>
+                    <button type="button" onclick="setCheckoutPayment('card')" data-pay="card" class="pay-btn py-2.5 px-2 rounded-xl text-xs font-bold border flex flex-col items-center gap-1 transition-all">
+                        <i data-lucide="qr-code" class="w-4 h-4"></i>
+                        MegaPay / QR
+                    </button>
+                    <button type="button" onclick="setCheckoutPayment('debt')" data-pay="debt" class="pay-btn py-2.5 px-2 rounded-xl text-xs font-bold border flex flex-col items-center gap-1 transition-all">
+                        <i data-lucide="alert-circle" class="w-4 h-4"></i>
+                        Долг
+                    </button>
+                </div>
+            </div>
+
+            <!-- Блок QR-кода MegaPay / ELQR -->
+            <div id="co-qr-box" class="hidden mb-5 bg-gradient-to-br from-slate-950 to-slate-900 border border-emerald-500/30 rounded-2xl p-4 text-center">
+                <div class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400 text-[11px] font-bold mb-2">
+                    <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+                    MegaPay / ELQR
+                </div>
+                <p class="text-sm font-bold text-white">АСЫЛБЕКОВ Б.А.</p>
+                <p class="text-xs font-mono text-emerald-300 mb-3">+996 557 304 070</p>
+                <div class="bg-white rounded-xl p-2 inline-block shadow-lg">
+                    <img id="co-qr-img" src="1000129229.jpg" onerror="this.onerror=null;this.src='https://placehold.co/220x220/ffffff/0f172a?text=MegaPay+QR';" alt="MegaPay QR" class="w-48 h-48 object-contain rounded-lg">
+                </div>
+                <p class="text-[11px] text-slate-400 mt-2">Покажите QR-код гостю для оплаты через MegaPay / ELQR</p>
+            </div>
+
+            <!-- Итог и кнопка подтверждения -->
+            <div class="flex items-center justify-between bg-emerald-500/10 border border-emerald-500/30 rounded-xl px-4 py-3 mb-4">
+                <span class="text-sm font-semibold text-emerald-200">Итого к оплате:</span>
+                <span class="text-2xl font-extrabold font-mono text-emerald-400" id="co-final-total">0 сом</span>
+            </div>
+
+            <div class="flex gap-2">
+                <button onclick="closeCheckoutModal()" class="flex-1 bg-slate-800 hover:bg-slate-700 text-slate-200 font-medium py-3 rounded-xl text-sm">
+                    Отмена
+                </button>
+                <button onclick="confirmCheckout()" class="flex-[2] bg-emerald-600 hover:bg-emerald-500 active:scale-[0.98] text-white font-bold py-3 rounded-xl shadow-lg shadow-emerald-600/20 text-sm">
+                    Подтвердить оплату и закрыть
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Модальное окно: Перенос стола -->
+    <div id="move-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/85 backdrop-blur-sm p-4">
+        <div class="bg-slate-900 border border-slate-700 rounded-2xl max-w-sm w-full p-5 shadow-2xl">
+            <h3 class="text-lg font-bold text-white mb-1">Перенос на другой стол</h3>
+            <p class="text-xs text-slate-400 mb-4" id="move-subtitle">Выберите свободный стол</p>
+            <div id="move-targets" class="space-y-2 mb-4"></div>
+            <button onclick="closeMoveModal()" class="w-full bg-slate-800 hover:bg-slate-700 text-slate-200 font-medium py-2.5 rounded-xl text-sm">
+                Отмена
+            </button>
+        </div>
+    </div>
+
+    <!-- Модальное окно: Допы для открытого стола -->
+    <div id="table-addons-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/85 backdrop-blur-sm p-4">
+        <div class="bg-slate-900 border border-slate-700 rounded-2xl max-w-md w-full p-5 shadow-2xl">
+            <div class="flex items-center justify-between mb-3">
+                <h3 class="text-lg font-bold text-white" id="ta-title">Допы к столу</h3>
+                <button onclick="closeTableAddonsModal()" class="text-slate-400 hover:text-white p-1">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+            <p class="text-xs text-slate-400 mb-3">Нажмите, чтобы добавить к текущему счёту стола:</p>
+            <div id="ta-picker" class="grid grid-cols-2 gap-2 mb-4"></div>
+            <div class="border-t border-slate-800 pt-3">
+                <p class="text-xs font-semibold text-slate-400 mb-2">Добавлено к столу:</p>
+                <div id="ta-current" class="space-y-1.5 max-h-40 overflow-y-auto"></div>
+            </div>
+            <button onclick="closeTableAddonsModal()" class="mt-4 w-full bg-orange-600 hover:bg-orange-500 text-white font-semibold py-2.5 rounded-xl text-sm">
+                Готово
+            </button>
+        </div>
+    </div>
+
+    <!-- Модальное окно: Настройки тарифов и правил -->
+    <div id="settings-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/85 backdrop-blur-sm p-4 overflow-y-auto">
+        <div class="bg-slate-900 border border-slate-700 rounded-2xl max-w-md w-full p-6 shadow-2xl my-auto">
+            <div class="flex items-center justify-between mb-4">
+                <h3 class="text-lg font-bold text-white flex items-center gap-2">
+                    <i data-lucide="settings" class="w-5 h-5 text-orange-400"></i>
+                    Тарифы и правила
+                </h3>
+                <button onclick="closeSettingsModal()" class="text-slate-400 hover:text-white p-1">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+
+            <div class="space-y-4">
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-medium text-sky-400 mb-1">День (до границы), сом/ч</label>
+                        <input type="number" id="set-day-rate" min="10" step="10" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2.5 text-white font-mono outline-none focus:border-sky-500">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-medium text-orange-400 mb-1">Вечер (после), сом/ч</label>
+                        <input type="number" id="set-evening-rate" min="10" step="10" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2.5 text-white font-mono outline-none focus:border-orange-500">
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-medium text-slate-300 mb-1">Час переключения на вечерний тариф</label>
+                    <input type="number" id="set-switch-hour" min="0" max="23" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2.5 text-white font-mono outline-none focus:border-orange-500">
+                    <p class="text-[11px] text-slate-500 mt-1">Например: 17 — до 17:00 дневной тариф, с 17:00 вечерний (автоматический перерасчёт на границе).</p>
+                </div>
+
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-medium text-slate-300 mb-1">Мин. время оплаты</label>
+                        <select id="set-min-minutes" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2.5 text-sm text-white outline-none focus:border-orange-500">
+                            <option value="0">Без минимума</option>
+                            <option value="15">15 минут</option>
+                            <option value="30">30 минут</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-medium text-slate-300 mb-1">Округление</label>
+                        <select id="set-rounding" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2.5 text-sm text-white outline-none focus:border-orange-500">
+                            <option value="none">Без округления</option>
+                            <option value="5som">До 5 сом</option>
+                            <option value="10som">До 10 сом</option>
+                            <option value="5min">До 5 минут</option>
+                        </select>
+                    </div>
+                </div>
+
+                <!-- Загрузка/замена QR-кода -->
+                <div class="pt-3 border-t border-slate-800">
+                    <label class="block text-xs font-medium text-emerald-400 mb-1.5">QR-код MegaPay / ELQR</label>
+                    <div class="flex items-center gap-3">
+                        <img id="set-qr-preview" src="1000129229.jpg" onerror="this.onerror=null;this.src='https://placehold.co/80x80/ffffff/0f172a?text=QR';" alt="QR" class="w-14 h-14 object-contain bg-white rounded-lg p-1 shrink-0">
+                        <div class="flex-1 space-y-1.5">
+                            <input type="file" id="set-qr-file" accept="image/*" class="block w-full text-xs text-slate-400 file:mr-2 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-emerald-600 file:text-white hover:file:bg-emerald-500 cursor-pointer">
+                            <p class="text-[11px] text-slate-500">При загрузке сохранится и синхронизируется на все устройства.</p>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="flex gap-2 pt-2">
+                    <button onclick="closeSettingsModal()" class="flex-1 bg-slate-800 hover:bg-slate-700 text-slate-200 font-medium py-2.5 rounded-xl text-sm">Отмена</button>
+                    <button onclick="saveSettings()" class="flex-1 bg-orange-600 hover:bg-orange-500 text-white font-semibold py-2.5 rounded-xl text-sm">Сохранить</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Модальное окно: Редактор каталога доппродаж -->
+    <div id="catalog-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/85 backdrop-blur-sm p-4 overflow-y-auto">
+        <div class="bg-slate-900 border border-slate-700 rounded-2xl max-w-md w-full p-6 shadow-2xl my-auto">
+            <div class="flex items-center justify-between mb-4">
+                <h3 class="text-lg font-bold text-white flex items-center gap-2">
+                    <i data-lucide="shopping-bag" class="w-5 h-5 text-amber-400"></i>
+                    Каталог доппродаж
+                </h3>
+                <button onclick="closeCatalogModal()" class="text-slate-400 hover:text-white p-1">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+
+            <div id="catalog-list" class="space-y-2 mb-4 max-h-64 overflow-y-auto"></div>
+
+            <div class="flex gap-2 pt-3 border-t border-slate-800">
+                <input type="text" id="new-addon-name" placeholder="Название (напр. Вода)" class="flex-1 bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white outline-none focus:border-amber-500">
+                <input type="number" id="new-addon-price" placeholder="Цена" min="0" class="w-24 bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white font-mono outline-none focus:border-amber-500">
+                <button onclick="addCatalogItem()" class="bg-amber-600 hover:bg-amber-500 text-white px-3.5 rounded-xl font-bold text-sm">+</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Модальное окно: Новая смена / Очистка истории -->
+    <div id="clear-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/85 backdrop-blur-sm p-4">
+        <div class="bg-slate-900 border border-slate-700 rounded-2xl max-w-sm w-full p-6 shadow-2xl">
+            <div class="w-12 h-12 rounded-xl bg-rose-500/15 text-rose-400 flex items-center justify-center mb-4">
+                <i data-lucide="alert-triangle" class="w-6 h-6"></i>
+            </div>
+            <h3 class="text-lg font-bold text-white">Начать новую смену?</h3>
+            <p class="text-sm text-slate-400 mt-2">История завершённых игр и касса за смену будут очищены на всех устройствах. Активные столы продолжат работать.</p>
+            <div class="flex gap-2 mt-6">
+                <button onclick="closeClearHistoryModal()" class="flex-1 bg-slate-800 hover:bg-slate-700 text-slate-200 font-medium py-2.5 rounded-xl text-sm">Отмена</button>
+                <button onclick="confirmClearHistory()" class="flex-1 bg-rose-600 hover:bg-rose-500 text-white font-semibold py-2.5 rounded-xl text-sm">Очистить</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Firebase SDK + Основная логика -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, doc, setDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        // Состояние по умолчанию
+        const DEFAULT_STATE = {
+            settings: {
+                dayRate: 200,
+                eveningRate: 300,
+                switchHour: 17,
+                minMinutes: 30,
+                rounding: 'none', // 'none' | '5som' | '10som' | '5min'
+                qrImage: ''
+            },
+            catalog: [
+                { id: 'ball', name: 'Мячик', price: 30 },
+                { id: 'racket', name: 'Аренда ракетки', price: 50 },
+                { id: 'water', name: 'Вода 0.5л', price: 40 },
+                { id: 'energy', name: 'Энергетик', price: 100 }
+            ],
+            tables: [
+                { id: 1, name: 'Стол 1', status: 'free', segments: [], activeStart: null, addons: [] },
+                { id: 2, name: 'Стол 2', status: 'free', segments: [], activeStart: null, addons: [] },
+                { id: 3, name: 'Стол 3', status: 'free', segments: [], activeStart: null, addons: [] },
+                { id: 4, name: 'Стол 4', status: 'free', segments: [], activeStart: null, addons: [] }
+            ],
+            history: []
+        };
+
+        let state = JSON.parse(JSON.stringify(DEFAULT_STATE));
+        let db = null;
+        let auth = null;
+        let user = null;
+        let stateDocRef = null;
+
+        // Временное состояние модалок
+        let checkoutTableId = null;
+        let checkoutCalc = null;
+        let checkoutAddons = [];
+        let checkoutDiscount = 0; // 0 | 10 | 20 | 'custom'
+        let checkoutPayment = 'cash'; // 'cash' | 'card' | 'debt'
+        let moveSourceId = null;
+        let addonsTableId = null;
+
+        // Статус-бейдж синхронизации
+        function setSyncStatus(mode, text) {
+            const el = document.getElementById('sync-badge');
+            if (!el) return;
+            const dotClass = mode === 'ok' ? 'bg-emerald-400' : mode === 'err' ? 'bg-rose-400' : 'bg-amber-400';
+            el.innerHTML = `<span class="w-1.5 h-1.5 rounded-full ${dotClass}"></span>${text}`;
+        }
+
+        // Инициализация Firebase
+        async function initFirebase() {
+            try {
+                const appId = typeof __app_id !== 'undefined' ? __app_id : 'default-pingpong-club';
+                if (typeof __firebase_config === 'undefined') {
+                    setSyncStatus('err', 'Оффлайн режим');
+                    return;
+                }
+                const firebaseConfig = JSON.parse(__firebase_config);
+                const app = initializeApp(firebaseConfig);
+                auth = getAuth(app);
+                db = getFirestore(app);
+
+                if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+                    await signInWithCustomToken(auth, __initial_auth_token);
+                } else {
+                    await signInAnonymously(auth);
+                }
+                user = auth.currentUser;
+                if (!user) {
+                    setSyncStatus('err', 'Нет авторизации');
+                    return;
+                }
+
+                // Строгий путь по правилам платформы
+                stateDocRef = doc(db, 'artifacts', appId, 'public', 'data', 'club_state', 'main');
+
+                onSnapshot(stateDocRef, (snap) => {
+                    if (snap.exists()) {
+                        const data = snap.data();
+                        state = {
+                            settings: { ...DEFAULT_STATE.settings, ...(data.settings || {}) },
+                            catalog: Array.isArray(data.catalog) ? data.catalog : DEFAULT_STATE.catalog,
+                            tables: Array.isArray(data.tables) && data.tables.length === 4 ? data.tables : DEFAULT_STATE.tables,
+                            history: Array.isArray(data.history) ? data.history : []
+                        };
+                    } else {
+                        saveState();
+                    }
+                    setSyncStatus('ok', 'Онлайн (синхронизировано)');
+                    renderAll();
+                }, (err) => {
+                    console.error('Ошибка синхронизации:', err);
+                    setSyncStatus('err', 'Ошибка связи');
+                });
+            } catch (e) {
+                console.error('Firebase init error:', e);
+                setSyncStatus('err', 'Оффлайн режим');
+            }
+        }
+
+        // Сохранение состояния в облако
+        async function saveState() {
+            renderAll();
+            if (!user || !stateDocRef) return;
+            try {
+                await setDoc(stateDocRef, JSON.parse(JSON.stringify(state)));
+            } catch (e) {
+                console.error('Ошибка сохранения:', e);
+                showToast('Не удалось сохранить в облако');
+            }
+        }
+
+        // Вспомогательные функции времени и форматирования
+        function formatDuration(ms) {
+            const totalSeconds = Math.max(0, Math.floor(ms / 1000));
+            const h = Math.floor(totalSeconds / 3600);
+            const m = Math.floor((totalSeconds % 3600) / 60);
+            const s = totalSeconds % 60;
+            return [h, m, s].map(v => String(v).padStart(2, '0')).join(':');
+        }
+
+        function formatShortDuration(ms) {
+            const totalMin = Math.max(0, Math.round(ms / 60000));
+            const h = Math.floor(totalMin / 60);
+            const m = totalMin % 60;
+            if (h > 0 && m > 0) return `${h} ч ${m} мин`;
+            if (h > 0) return `${h} ч`;
+            return `${m} мин`;
+        }
+
+        function formatTimeHHMM(ts) {
+            if (!ts) return '--:--';
+            return new Date(ts).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' });
+        }
+
+        function showToast(text) {
+            const toast = document.getElementById('toast');
+            document.getElementById('toast-text').textContent = text;
+            toast.classList.remove('hidden');
+            toast.classList.add('flex');
+            lucide.createIcons();
+            clearTimeout(window._toastTimer);
+            window._toastTimer = setTimeout(() => {
+                toast.classList.add('hidden');
+                toast.classList.remove('flex');
+            }, 2600);
+        }
+
+        // Расчёт точной стоимости одного отрезка [startMs, endMs] с переключением тарифа на switchHour
+        function calcSegmentSplit(startMs, endMs, settings) {
+            let dayMs = 0;
+            let eveningMs = 0;
+            if (!startMs || endMs <= startMs) return { dayMs, eveningMs };
+
+            let cursor = startMs;
+            const switchHour = Number(settings.switchHour) || 17;
+
+            while (cursor < endMs) {
+                const d = new Date(cursor);
+                // Следующая граница: switchHour:00 или полночь 00:00 следующего дня
+                const nextBoundary = new Date(d.getFullYear(), d.getMonth(), d.getDate(), d.getHours() < switchHour ? switchHour : 24, 0, 0, 0).getTime();
+                const stepEnd = Math.min(endMs, nextBoundary);
+                const duration = stepEnd - cursor;
+
+                if (d.getHours() < switchHour) {
+                    dayMs += duration;
+                } else {
+                    eveningMs += duration;
+                }
+                cursor = stepEnd;
+            }
+            return { dayMs, eveningMs };
+        }
+
+        // Полный расчёт стоимости стола (учёт пауз, границы 17:00, мин. времени и округления)
+        function calculateTableBill(table, nowMs = Date.now(), applyRules = false) {
+            const s = state.settings;
+            let dayMs = 0;
+            let eveningMs = 0;
+
+            const segs = Array.isArray(table.segments) ? table.segments : [];
+            segs.forEach(seg => {
+                const r = calcSegmentSplit(seg.start, seg.end, s);
+                dayMs += r.dayMs;
+                eveningMs += r.eveningMs;
+            });
+
+            if (table.status === 'running' && table.activeStart) {
+                const r = calcSegmentSplit(table.activeStart, nowMs, s);
+                dayMs += r.dayMs;
+                eveningMs += r.eveningMs;
+            }
+
+            const rawTotalMs = dayMs + eveningMs;
+            let effDayMs = dayMs;
+            let effEveningMs = eveningMs;
+            const ruleNotes = [];
+
+            if (applyRules && rawTotalMs > 0) {
+                // Округление времени до 5 минут
+                if (s.rounding === '5min') {
+                    const stepMs = 5 * 60 * 1000;
+                    const roundedTotalMs = Math.ceil(rawTotalMs / stepMs) * stepMs;
+                    const extra = roundedTotalMs - rawTotalMs;
+                    if (extra > 0) {
+                        const curHour = new Date(nowMs).getHours();
+                        if (curHour < s.switchHour) effDayMs += extra;
+                        else effEveningMs += extra;
+                        ruleNotes.push('округлено до 5 мин');
+                    }
+                }
+
+                // Минимальное время оплаты
+                const minMs = (Number(s.minMinutes) || 0) * 60 * 1000;
+                const curTotal = effDayMs + effEveningMs;
+                if (minMs > 0 && curTotal < minMs) {
+                    const add = minMs - curTotal;
+                    const curHour = new Date(nowMs).getHours();
+                    if (curHour < s.switchHour) effDayMs += add;
+                    else effEveningMs += add;
+                    ruleNotes.push(`мин. ${s.minMinutes} мин`);
+                }
+            }
+
+            const dayCost = Math.round((effDayMs / 3600000) * s.dayRate);
+            const eveningCost = Math.round((effEveningMs / 3600000) * s.eveningRate);
+            let timeCost = dayCost + eveningCost;
+
+            if (applyRules) {
+                if (s.rounding === '5som') {
+                    timeCost = Math.ceil(timeCost / 5) * 5;
+                    ruleNotes.push('до 5 сом');
+                } else if (s.rounding === '10som') {
+                    timeCost = Math.ceil(timeCost / 10) * 10;
+                    ruleNotes.push('до 10 сом');
+                }
+            }
+
+            const addonsCost = (table.addons || []).reduce((sum, a) => sum + (Number(a.price) || 0) * (Number(a.qty) || 1), 0);
+
+            return {
+                rawTotalMs,
+                dayMs: effDayMs,
+                eveningMs: effEveningMs,
+                dayCost,
+                eveningCost,
+                timeCost,
+                addonsCost,
+                ruleNote: ruleNotes.join(', ') || 'Без округлений'
+            };
+        }
+
+        // --- Управление столами ---
+        window.startTable = function(id) {
+            const t = state.tables.find(x => x.id === id);
+            if (!t || t.status !== 'free') return;
+            t.status = 'running';
+            t.segments = [];
+            t.activeStart = Date.now();
+            t.addons = [];
+            saveState();
+        };
+
+        window.togglePause = function(id) {
+            const t = state.tables.find(x => x.id === id);
+            if (!t || t.status === 'free') return;
+            const now = Date.now();
+            if (t.status === 'running') {
+                if (t.activeStart) {
+                    t.segments = t.segments || [];
+                    t.segments.push({ start: t.activeStart, end: now });
+                }
+                t.activeStart = null;
+                t.status = 'paused';
+            } else if (t.status === 'paused') {
+                t.activeStart = now;
+                t.status = 'running';
+            }
+            saveState();
+        };
+
+        // Перенос стола
+        window.openMoveModal = function(sourceId) {
+            moveSourceId = sourceId;
+            const src = state.tables.find(x => x.id === sourceId);
+            document.getElementById('move-subtitle').textContent = `Перенести игру с «${src.name}» на:`;
+            const freeTables = state.tables.filter(x => x.status === 'free');
+            const box = document.getElementById('move-targets');
+            box.innerHTML = '';
+
+            if (freeTables.length === 0) {
+                box.innerHTML = '<p class="text-sm text-rose-400 text-center py-3">Свободных столов сейчас нет</p>';
+            } else {
+                freeTables.forEach(ft => {
+                    const btn = document.createElement('button');
+                    btn.className = 'w-full py-3 px-4 rounded-xl bg-slate-800 hover:bg-emerald-600 text-white font-semibold flex items-center justify-between transition-colors';
+                    btn.innerHTML = `<span>${ft.name}</span><span class="text-xs text-emerald-300">Свободен →</span>`;
+                    btn.onclick = () => confirmMove(ft.id);
+                    box.appendChild(btn);
+                });
+            }
+
+            const modal = document.getElementById('move-modal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        };
+
+        window.closeMoveModal = function() {
+            const modal = document.getElementById('move-modal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        };
+
+        function confirmMove(targetId) {
+            const src = state.tables.find(x => x.id === moveSourceId);
+            const dst = state.tables.find(x => x.id === targetId);
+            if (!src || !dst || dst.status !== 'free') return;
+
+            dst.status = src.status;
+            dst.segments = JSON.parse(JSON.stringify(src.segments || []));
+            dst.activeStart = src.activeStart;
+            dst.addons = JSON.parse(JSON.stringify(src.addons || []));
+
+            src.status = 'free';
+            src.segments = [];
+            src.activeStart = null;
+            src.addons = [];
+
+            closeMoveModal();
+            saveState();
+            showToast(`Перенесено на ${dst.name}`);
+        }
+
+        // Допы на открытом столе
+        window.openTableAddonsModal = function(tableId) {
+            addonsTableId = tableId;
+            const t = state.tables.find(x => x.id === tableId);
+            document.getElementById('ta-title').textContent = `Допы — ${t.name}`;
+            renderTableAddonsModal();
+            const modal = document.getElementById('table-addons-modal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        };
+
+        window.closeTableAddonsModal = function() {
+            const modal = document.getElementById('table-addons-modal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        };
+
+        function renderTableAddonsModal() {
+            const t = state.tables.find(x => x.id === addonsTableId);
+            if (!t) return;
+
+            const picker = document.getElementById('ta-picker');
+            picker.innerHTML = '';
+            state.catalog.forEach(item => {
+                const btn = document.createElement('button');
+                btn.className = 'bg-slate-800 hover:bg-slate-700 border border-slate-700 rounded-xl p-2.5 text-left transition-all active:scale-95';
+                btn.innerHTML = `<div class="text-xs font-semibold text-white">${item.name}</div><div class="text-xs font-mono text-amber-400 mt-0.5">+${item.price} сом</div>`;
+                btn.onclick = () => {
+                    t.addons = t.addons || [];
+                    const ex = t.addons.find(a => a.name === item.name && a.price === item.price);
+                    if (ex) ex.qty += 1;
+                    else t.addons.push({ name: item.name, price: item.price, qty: 1 });
+                    renderTableAddonsModal();
+                    saveState();
+                };
+                picker.appendChild(btn);
+            });
+
+            const cur = document.getElementById('ta-current');
+            cur.innerHTML = '';
+            if (!t.addons || t.addons.length === 0) {
+                cur.innerHTML = '<p class="text-xs text-slate-500">Пока ничего не добавлено</p>';
+            } else {
+                t.addons.forEach((a, idx) => {
+                    const row = document.createElement('div');
+                    row.className = 'flex items-center justify-between bg-slate-950 rounded-lg px-3 py-2 text-xs border border-slate-800';
+                    row.innerHTML = `
+                        <span class="text-slate-200">${a.name} × ${a.qty}</span>
+                        <div class="flex items-center gap-2">
+                            <span class="font-mono text-amber-400">${a.price * a.qty} сом</span>
+                            <button class="text-rose-400 hover:text-rose-300 font-bold px-1">×</button>
+                        </div>
+                    `;
+                    row.querySelector('button').onclick = () => {
+                        if (a.qty > 1) a.qty -= 1;
+                        else t.addons.splice(idx, 1);
+                        renderTableAddonsModal();
+                        saveState();
+                    };
+                    cur.appendChild(row);
+                });
+            }
+        }
+
+        // --- Закрытие стола (Checkout) ---
+        window.openCheckoutModal = function(tableId) {
+            const t = state.tables.find(x => x.id === tableId);
+            if (!t || t.status === 'free') return;
+
+            checkoutTableId = tableId;
+            const now = Date.now();
+            checkoutCalc = calculateTableBill(t, now, true);
+            checkoutCalc.endTime = now;
+            checkoutCalc.startTime = (t.segments && t.segments.length > 0) ? t.segments[0].start : (t.activeStart || now);
+
+            checkoutAddons = JSON.parse(JSON.stringify(t.addons || []));
+            checkoutDiscount = 0;
+            checkoutPayment = 'cash';
+            document.getElementById('co-custom-disc-input').value = '';
+
+            document.getElementById('co-title').textContent = `${t.name} — к оплате`;
+            document.getElementById('co-times').textContent = `${formatTimeHHMM(checkoutCalc.startTime)} — ${formatTimeHHMM(now)}`;
+            document.getElementById('co-duration').textContent = formatDuration(checkoutCalc.rawTotalMs);
+            document.getElementById('co-day-label').textContent = `День (${state.settings.dayRate} сом/ч): ${formatShortDuration(checkoutCalc.dayMs)}`;
+            document.getElementById('co-day-cost').textContent = `${checkoutCalc.dayCost} сом`;
+            document.getElementById('co-evening-label').textContent = `Вечер (${state.settings.eveningRate} сом/ч): ${formatShortDuration(checkoutCalc.eveningMs)}`;
+            document.getElementById('co-evening-cost').textContent = `${checkoutCalc.eveningCost} сом`;
+            document.getElementById('co-rule-note').textContent = checkoutCalc.ruleNote;
+
+            const qrImg = document.getElementById('co-qr-img');
+            if (qrImg) {
+                qrImg.src = state.settings.qrImage || '1000129229.jpg';
+            }
+
+            renderCheckoutAddons();
+            setCheckoutDiscount(0);
+            setCheckoutPayment('cash');
+            updateCheckoutTotals();
+
+            const modal = document.getElementById('checkout-modal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+            lucide.createIcons();
+        };
+
+        window.closeCheckoutModal = function() {
+            const modal = document.getElementById('checkout-modal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        };
+
+        function renderCheckoutAddons() {
+            const list = document.getElementById('co-addons-list');
+            const picker = document.getElementById('co-addons-picker');
+            list.innerHTML = '';
+            picker.innerHTML = '';
+
+            checkoutAddons.forEach((a, idx) => {
+                const chip = document.createElement('span');
+                chip.className = 'inline-flex items-center gap-1.5 bg-amber-500/15 border border-amber-500/30 text-amber-300 text-xs px-2.5 py-1 rounded-full';
+                chip.innerHTML = `${a.name} ×${a.qty} (${a.price * a.qty} с) <button class="hover:text-white font-bold">×</button>`;
+                chip.querySelector('button').onclick = () => {
+                    if (a.qty > 1) a.qty -= 1;
+                    else checkoutAddons.splice(idx, 1);
+                    renderCheckoutAddons();
+                    updateCheckoutTotals();
+                };
+                list.appendChild(chip);
+            });
+
+            state.catalog.forEach(item => {
+                const btn = document.createElement('button');
+                btn.className = 'text-[11px] bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 px-2.5 py-1 rounded-lg transition-colors';
+                btn.textContent = `+ ${item.name} (${item.price})`;
+                btn.onclick = () => {
+                    const ex = checkoutAddons.find(a => a.name === item.name && a.price === item.price);
+                    if (ex) ex.qty += 1;
+                    else checkoutAddons.push({ name: item.name, price: item.price, qty: 1 });
+                    renderCheckoutAddons();
+                    updateCheckoutTotals();
+                };
+                picker.appendChild(btn);
+            });
+        }
+
+        window.setCheckoutDiscount = function(val) {
+            checkoutDiscount = val;
+            document.querySelectorAll('.disc-btn').forEach(btn => {
+                const active = String(btn.dataset.disc) === String(val);
+                btn.className = `disc-btn py-2 rounded-xl text-xs font-bold border transition-all ${
+                    active ? 'bg-orange-600 border-orange-500 text-white' : 'bg-slate-950 border-slate-700 text-slate-300 hover:bg-slate-800'
+                }`;
+            });
+            document.getElementById('co-custom-disc-wrap').classList.toggle('hidden', val !== 'custom');
+            updateCheckoutTotals();
+        };
+
+        window.setCheckoutPayment = function(method) {
+            checkoutPayment = method;
+            document.querySelectorAll('.pay-btn').forEach(btn => {
+                const active = btn.dataset.pay === method;
+                let activeCls = 'bg-emerald-600 border-emerald-500 text-white';
+                if (method === 'card') activeCls = 'bg-sky-600 border-sky-500 text-white';
+                if (method === 'debt') activeCls = 'bg-rose-600 border-rose-500 text-white';
+                btn.className = `pay-btn py-2.5 px-2 rounded-xl text-xs font-bold border flex flex-col items-center gap-1 transition-all ${
+                    active ? activeCls : 'bg-slate-950 border-slate-700 text-slate-300 hover:bg-slate-800'
+                }`;
+            });
+            const qrBox = document.getElementById('co-qr-box');
+            if (qrBox) {
+                qrBox.classList.toggle('hidden', method !== 'card');
+            }
+        };
+
+        window.updateCheckoutTotals = function() {
+            if (!checkoutCalc) return;
+            const addonsSum = checkoutAddons.reduce((s, a) => s + a.price * a.qty, 0);
+            document.getElementById('co-addons-total').textContent = `+${addonsSum} сом`;
+
+            const discPct = checkoutDiscount === 'custom'
+                ? Math.min(100, Math.max(0, Number(document.getElementById('co-custom-disc-input').value) || 0))
+                : Number(checkoutDiscount);
+
+            const subtotal = checkoutCalc.timeCost + addonsSum;
+            const finalTotal = Math.round(subtotal * (1 - discPct / 100));
+            document.getElementById('co-final-total').textContent = `${finalTotal} сом`;
+        };
+
+        window.confirmCheckout = function() {
+            const t = state.tables.find(x => x.id === checkoutTableId);
+            if (!t) return;
+
+            const addonsSum = checkoutAddons.reduce((s, a) => s + a.price * a.qty, 0);
+            const discPct = checkoutDiscount === 'custom'
+                ? Math.min(100, Math.max(0, Number(document.getElementById('co-custom-disc-input').value) || 0))
+                : Number(checkoutDiscount);
+            const finalTotal = Math.round((checkoutCalc.timeCost + addonsSum) * (1 - discPct / 100));
+
+            const record = {
+                id: Date.now() + Math.floor(Math.random() * 1000),
+                tableName: t.name,
+                startTime: checkoutCalc.startTime,
+                endTime: checkoutCalc.endTime,
+                rawTotalMs: checkoutCalc.rawTotalMs,
+                dayMs: checkoutCalc.dayMs,
+                eveningMs: checkoutCalc.eveningMs,
+                dayCost: checkoutCalc.dayCost,
+                eveningCost: checkoutCalc.eveningCost,
+                addons: checkoutAddons,
+                addonsCost: addonsSum,
+                discountPct: discPct,
+                payment: checkoutPayment,
+                total: finalTotal
+            };
+
+            state.history.unshift(record);
+            t.status = 'free';
+            t.segments = [];
+            t.activeStart = null;
+            t.addons = [];
+
+            closeCheckoutModal();
+            saveState();
+            showToast(`${record.tableName} закрыт: ${finalTotal} сом`);
+        };
+
+        // --- Рендер интерфейса ---
+        function renderAll() {
+            renderHeaderAndStats();
+            renderTables();
+            renderHistory();
+            lucide.createIcons();
+        }
+
+        function renderHeaderAndStats() {
+            const s = state.settings;
+            document.getElementById('header-day-rate').textContent = `${s.dayRate} сом/ч`;
+            document.getElementById('header-evening-rate').textContent = `${s.eveningRate} сом/ч`;
+            document.getElementById('header-switch-hour').textContent = `${String(s.switchHour).padStart(2, '0')}:00`;
+
+            const isEvening = new Date().getHours() >= s.switchHour;
+            const pill = document.getElementById('current-tariff-pill');
+            pill.innerHTML = isEvening
+                ? `<span class="w-2 h-2 rounded-full bg-orange-400"></span>Сейчас: <strong class="text-orange-400">Вечерний ${s.eveningRate} сом/ч</strong>`
+                : `<span class="w-2 h-2 rounded-full bg-sky-400"></span>Сейчас: <strong class="text-sky-400">Дневной ${s.dayRate} сом/ч</strong>`;
+
+            const total = state.history.reduce((sum, i) => sum + (Number(i.total) || 0), 0);
+            const cash = state.history.filter(i => i.payment === 'cash').reduce((sum, i) => sum + (Number(i.total) || 0), 0);
+            const card = state.history.filter(i => i.payment === 'card').reduce((sum, i) => sum + (Number(i.total) || 0), 0);
+            const debt = state.history.filter(i => i.payment === 'debt').reduce((sum, i) => sum + (Number(i.total) || 0), 0);
+            const active = state.tables.filter(t => t.status !== 'free').length;
+
+            document.getElementById('stat-total').textContent = total.toLocaleString('ru-RU');
+            document.getElementById('stat-cash').textContent = cash.toLocaleString('ru-RU');
+            document.getElementById('stat-card').textContent = card.toLocaleString('ru-RU');
+            document.getElementById('stat-debt').textContent = debt.toLocaleString('ru-RU');
+            document.getElementById('stat-games').textContent = state.history.length;
+            document.getElementById('stat-active').textContent = active;
+        }
+
+        function renderTables() {
+            const grid = document.getElementById('tables-grid');
+            grid.innerHTML = '';
+            const now = Date.now();
+            const s = state.settings;
+            const isEvening = new Date(now).getHours() >= s.switchHour;
+
+            state.tables.forEach(t => {
+                const bill = calculateTableBill(t, now, false);
+                const isFree = t.status === 'free';
+                const isRunning = t.status === 'running';
+                const isPaused = t.status === 'paused';
+
+                const borderCls = isRunning
+                    ? 'border-orange-500/60 shadow-orange-500/10'
+                    : isPaused
+                        ? 'border-amber-500/60 shadow-amber-500/10'
+                        : 'border-slate-800 hover:border-slate-700';
+
+                const dotCls = isRunning
+                    ? 'bg-orange-500 animate-pulse-dot shadow-[0_0_10px_#f97316]'
+                    : isPaused
+                        ? 'bg-amber-400'
+                        : 'bg-emerald-500';
+
+                const badgeHtml = isRunning
+                    ? `<span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold uppercase bg-orange-500/15 text-orange-400 border border-orange-500/30">Идёт игра</span>`
+                    : isPaused
+                        ? `<span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold uppercase bg-amber-500/15 text-amber-400 border border-amber-500/30">Пауза</span>`
+                        : `<span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold uppercase bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">Свободен</span>`;
+
+                const card = document.createElement('div');
+                card.className = `rounded-2xl border bg-slate-900 p-4 sm:p-5 shadow-lg transition-all ${borderCls}`;
+
+                card.innerHTML = `
+                    <div class="flex items-center justify-between mb-4">
+                        <div class="flex items-center gap-2.5">
+                            <span class="w-3 h-3 rounded-full ${dotCls}"></span>
+                            <h3 class="text-lg font-bold text-white">${t.name}</h3>
+                        </div>
+                        <div class="flex items-center gap-2">
+                            ${!isFree ? `<span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-slate-800 text-slate-300">${isEvening ? 'Вечер ' + s.eveningRate : 'День ' + s.dayRate}</span>` : ''}
+                            ${badgeHtml}
+                        </div>
+                    </div>
+
+                    <div class="bg-slate-950/80 rounded-xl p-3.5 border border-slate-800/80 mb-3">
+                        <div class="flex items-center justify-between gap-2">
+                            <div>
+                                <p class="text-[10px] uppercase tracking-wider text-slate-500 font-semibold">Время игры</p>
+                                <div id="timer-${t.id}" class="text-2xl sm:text-3xl font-mono font-bold ${isFree ? 'text-slate-600' : 'text-white'}">${formatDuration(bill.rawTotalMs)}</div>
+                            </div>
+                            <div class="text-right">
+                                <p class="text-[10px] uppercase tracking-wider text-slate-500 font-semibold">К оплате</p>
+                                <div class="text-2xl sm:text-3xl font-mono font-extrabold ${isFree ? 'text-slate-600' : 'text-emerald-400'}">
+                                    <span id="cost-${t.id}">${bill.timeCost + bill.addonsCost}</span><span class="text-xs font-sans font-semibold ml-0.5">с</span>
+                                </div>
+                            </div>
+                        </div>
+                        <div id="split-${t.id}" class="mt-2.5 pt-2 border-t border-slate-800/70 text-[11px] font-mono text-slate-400 flex flex-wrap justify-between gap-1">
+                            <span>День: <strong class="text-sky-400">${formatShortDuration(bill.dayMs)} (${bill.dayCost} с)</strong></span>
+                            <span>Вечер: <strong class="text-orange-400">${formatShortDuration(bill.eveningMs)} (${bill.eveningCost} с)</strong></span>
+                        </div>
+                    </div>
+
+                    ${bill.addonsCost > 0 ? `<div class="mb-3 px-2.5 py-1.5 rounded-lg bg-amber-500/10 border border-amber-500/20 text-xs text-amber-300 flex justify-between"><span>Допы:</span><strong class="font-mono">+${bill.addonsCost} сом</strong></div>` : ''}
+
+                    ${isFree
+                        ? `<button onclick="startTable(${t.id})" class="w-full py-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 active:scale-[0.98] text-white font-bold text-sm shadow-lg shadow-emerald-600/20 flex items-center justify-center gap-2 transition-all">
+                            <i data-lucide="play" class="w-4 h-4 fill-current"></i> Открыть стол
+                           </button>`
+                        : `<div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                            <button onclick="togglePause(${t.id})" class="py-2.5 px-2 rounded-xl text-xs font-bold flex items-center justify-center gap-1 transition-all ${isPaused ? 'bg-emerald-600 hover:bg-emerald-500 text-white' : 'bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 border border-amber-500/30'}">
+                                <i data-lucide="${isPaused ? 'play' : 'pause'}" class="w-3.5 h-3.5"></i> ${isPaused ? 'Продолжить' : 'Пауза'}
+                            </button>
+                            <button onclick="openMoveModal(${t.id})" class="py-2.5 px-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-xs font-bold flex items-center justify-center gap-1 transition-all">
+                                <i data-lucide="arrow-left-right" class="w-3.5 h-3.5"></i> Перенос
+                            </button>
+                            <button onclick="openTableAddonsModal(${t.id})" class="py-2.5 px-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-amber-300 border border-slate-700 text-xs font-bold flex items-center justify-center gap-1 transition-all">
+                                <i data-lucide="plus-circle" class="w-3.5 h-3.5"></i> Допы
+                            </button>
+                            <button onclick="openCheckoutModal(${t.id})" class="py-2.5 px-2 rounded-xl bg-gradient-to-r from-orange-600 to-rose-600 hover:from-orange-500 hover:to-rose-500 text-white text-xs font-bold flex items-center justify-center gap-1 shadow-lg shadow-orange-600/20 transition-all">
+                                <i data-lucide="square" class="w-3.5 h-3.5 fill-current"></i> Завершить
+                            </button>
+                           </div>`
+                    }
+                `;
+                grid.appendChild(card);
+            });
+        }
+
+        function tickTimers() {
+            const now = Date.now();
+            const clockEl = document.getElementById('live-clock');
+            if (clockEl) clockEl.textContent = new Date(now).toLocaleTimeString('ru-RU');
+
+            state.tables.forEach(t => {
+                if (t.status === 'running') {
+                    const bill = calculateTableBill(t, now, false);
+                    const timerEl = document.getElementById(`timer-${t.id}`);
+                    const costEl = document.getElementById(`cost-${t.id}`);
+                    const splitEl = document.getElementById(`split-${t.id}`);
+                    if (timerEl) timerEl.textContent = formatDuration(bill.rawTotalMs);
+                    if (costEl) costEl.textContent = bill.timeCost + bill.addonsCost;
+                    if (splitEl) {
+                        splitEl.innerHTML = `<span>День: <strong class="text-sky-400">${formatShortDuration(bill.dayMs)} (${bill.dayCost} с)</strong></span><span>Вечер: <strong class="text-orange-400">${formatShortDuration(bill.eveningMs)} (${bill.eveningCost} с)</strong></span>`;
+                    }
+                }
+            });
+        }
+
+        function renderHistory() {
+            const tbody = document.getElementById('history-tbody');
+            const empty = document.getElementById('history-empty');
+            tbody.innerHTML = '';
+
+            if (!state.history || state.history.length === 0) {
+                empty.classList.remove('hidden');
+                return;
+            }
+            empty.classList.add('hidden');
+
+            const payLabels = {
+                cash: '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/15 text-emerald-400">Наличные</span>',
+                card: '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-sky-500/15 text-sky-400">MegaPay / QR</span>',
+                debt: '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-500/15 text-rose-400">Долг</span>'
+            };
+
+            state.history.forEach(item => {
+                const tr = document.createElement('tr');
+                tr.className = 'hover:bg-slate-800/40 transition-colors';
+                const addonsTxt = item.addonsCost > 0 ? `+${item.addonsCost} с` : '—';
+                const discTxt = item.discountPct > 0 ? `(-${item.discountPct}%)` : '';
+                tr.innerHTML = `
+                    <td class="py-3 px-4 font-semibold text-white whitespace-nowrap">${item.tableName}</td>
+                    <td class="py-3 px-4 font-mono text-xs text-slate-300 whitespace-nowrap">${formatTimeHHMM(item.startTime)} — ${formatTimeHHMM(item.endTime)}</td>
+                    <td class="py-3 px-4 text-xs text-slate-400 whitespace-nowrap">
+                        <span class="text-sky-400">Д: ${formatShortDuration(item.dayMs)} (${item.dayCost}с)</span> ·
+                        <span class="text-orange-400">В: ${formatShortDuration(item.eveningMs)} (${item.eveningCost}с)</span>
+                    </td>
+                    <td class="py-3 px-4 text-xs text-amber-300 whitespace-nowrap">${addonsTxt} <span class="text-slate-400">${discTxt}</span></td>
+                    <td class="py-3 px-4 whitespace-nowrap">${payLabels[item.payment] || payLabels.cash}</td>
+                    <td class="py-3 px-4 font-mono font-bold text-emerald-400 text-right whitespace-nowrap">${item.total} сом</td>
+                `;
+                tbody.appendChild(tr);
+            });
+        }
+
+        // --- Настройки ---
+        window.openSettingsModal = function() {
+            document.getElementById('set-day-rate').value = state.settings.dayRate;
+            document.getElementById('set-evening-rate').value = state.settings.eveningRate;
+            document.getElementById('set-switch-hour').value = state.settings.switchHour;
+            document.getElementById('set-min-minutes').value = String(state.settings.minMinutes ?? 30);
+            document.getElementById('set-rounding').value = state.settings.rounding || 'none';
+            const prev = document.getElementById('set-qr-preview');
+            if (prev) prev.src = state.settings.qrImage || '1000129229.jpg';
+            const m = document.getElementById('settings-modal');
+            m.classList.remove('hidden'); m.classList.add('flex');
+        };
+        window.closeSettingsModal = function() {
+            const m = document.getElementById('settings-modal');
+            m.classList.add('hidden'); m.classList.remove('flex');
+        };
+        window.saveSettings = function() {
+            const fileInput = document.getElementById('set-qr-file');
+            const applyAndSave = (qrDataUrl) => {
+                state.settings = {
+                    dayRate: Math.max(10, Number(document.getElementById('set-day-rate').value) || 200),
+                    eveningRate: Math.max(10, Number(document.getElementById('set-evening-rate').value) || 300),
+                    switchHour: Math.min(23, Math.max(0, Number(document.getElementById('set-switch-hour').value) || 17)),
+                    minMinutes: Number(document.getElementById('set-min-minutes').value) || 0,
+                    rounding: document.getElementById('set-rounding').value || 'none',
+                    qrImage: qrDataUrl !== undefined ? qrDataUrl : (state.settings.qrImage || '')
+                };
+                if (fileInput) fileInput.value = '';
+                closeSettingsModal();
+                saveState();
+                showToast('Тарифы, правила и QR-код сохранены');
+            };
+
+            if (fileInput && fileInput.files && fileInput.files[0]) {
+                const reader = new FileReader();
+                reader.onload = (e) => applyAndSave(e.target.result);
+                reader.readAsDataURL(fileInput.files[0]);
+            } else {
+                applyAndSave();
+            }
+        };
+        window.closeSettingsModal = function() {
+            const m = document.getElementById('settings-modal');
+            m.classList.add('hidden'); m.classList.remove('flex');
+        };
+        window.saveSettings = function() {
+            state.settings = {
+                dayRate: Math.max(10, Number(document.getElementById('set-day-rate').value) || 200),
+                eveningRate: Math.max(10, Number(document.getElementById('set-evening-rate').value) || 300),
+                switchHour: Math.min(23, Math.max(0, Number(document.getElementById('set-switch-hour').value) || 17)),
+                minMinutes: Number(document.getElementById('set-min-minutes').value) || 0,
+                rounding: document.getElementById('set-rounding').value || 'none'
+            };
+            closeSettingsModal();
+            saveState();
+            showToast('Тарифы и правила сохранены');
+        };
+
+        // --- Каталог доппродаж ---
+        window.openCatalogModal = function() {
+            renderCatalogList();
+            const m = document.getElementById('catalog-modal');
+            m.classList.remove('hidden'); m.classList.add('flex');
+        };
+        window.closeCatalogModal = function() {
+            const m = document.getElementById('catalog-modal');
+            m.classList.add('hidden'); m.classList.remove('flex');
+        };
+        function renderCatalogList() {
+            const box = document.getElementById('catalog-list');
+            box.innerHTML = '';
+            state.catalog.forEach((item, idx) => {
+                const row = document.createElement('div');
+                row.className = 'flex items-center justify-between bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-sm';
+                row.innerHTML = `<span class="text-white">${item.name}</span><div class="flex items-center gap-3"><span class="font-mono text-amber-400">${item.price} сом</span><button class="text-rose-400 hover:text-rose-300 font-bold">×</button></div>`;
+                row.querySelector('button').onclick = () => {
+                    state.catalog.splice(idx, 1);
+                    renderCatalogList();
+                    saveState();
+                };
+                box.appendChild(row);
+            });
+        }
+        window.addCatalogItem = function() {
+            const name = document.getElementById('new-addon-name').value.trim();
+            const price = Number(document.getElementById('new-addon-price').value);
+            if (!name || isNaN(price) || price < 0) return;
+            state.catalog.push({ id: 'c_' + Date.now(), name, price: Math.round(price) });
+            document.getElementById('new-addon-name').value = '';
+            document.getElementById('new-addon-price').value = '';
+            renderCatalogList();
+            saveState();
+        };
+
+        // --- Очистка смены ---
+        window.openClearHistoryModal = function() {
+            const m = document.getElementById('clear-modal');
+            m.classList.remove('hidden'); m.classList.add('flex');
+        };
+        window.closeClearHistoryModal = function() {
+            const m = document.getElementById('clear-modal');
+            m.classList.add('hidden'); m.classList.remove('flex');
+        };
+        window.confirmClearHistory = function() {
+            state.history = [];
+            closeClearHistoryModal();
+            saveState();
+            showToast('История очищена — новая смена');
+        };
+
+        // --- Отчёт в WhatsApp/Telegram и экспорт CSV ---
+        window.copyShiftReport = function() {
+            const dateStr = new Date().toLocaleDateString('ru-RU');
+            const total = state.history.reduce((s, i) => s + (i.total || 0), 0);
+            const cash = state.history.filter(i => i.payment === 'cash').reduce((s, i) => s + (i.total || 0), 0);
+            const card = state.history.filter(i => i.payment === 'card').reduce((s, i) => s + (i.total || 0), 0);
+            const debt = state.history.filter(i => i.payment === 'debt').reduce((s, i) => s + (i.total || 0), 0);
+
+            let text = `Отчёт смены — Пинг-Понг Клуб (${dateStr})\n`;
+            text += `Завершено игр: ${state.history.length}\n`;
+            text += `Наличные: ${cash} сом\n`;
+            text += `MegaPay / QR: ${card} сом\n`;
+            text += `Долг: ${debt} сом\n`;
+            text += `ИТОГО: ${total} сом\n`;
+
+            const ta = document.createElement('textarea');
+            ta.value = text;
+            document.body.appendChild(ta);
+            ta.select();
+            document.execCommand('copy');
+            document.body.removeChild(ta);
+            showToast('Отчёт скопирован для WhatsApp/Telegram');
+        };
+
+        window.exportCSV = function() {
+            if (state.history.length === 0) {
+                showToast('Нет записей для экспорта');
+                return;
+            }
+            let csv = 'Стол;Начало;Конец;День(сом);Вечер(сом);Допы(сом);Скидка(%);Оплата;Итого(сом)\n';
+            const payMap = { cash: 'Наличные', card: 'MegaPay/QR', debt: 'Долг' };
+            state.history.forEach(i => {
+                csv += `${i.tableName};${formatTimeHHMM(i.startTime)};${formatTimeHHMM(i.endTime)};${i.dayCost};${i.eveningCost};${i.addonsCost};${i.discountPct};${payMap[i.payment] || i.payment};${i.total}\n`;
+            });
+            const blob = new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8;' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `pingpong_shift_${new Date().toISOString().slice(0,10)}.csv`;
+            a.click();
+            URL.revokeObjectURL(url);
+        };
+
+        // Запуск
+        window.addEventListener('DOMContentLoaded', () => {
+            renderAll();
+            setInterval(tickTimers, 1000);
+            initFirebase();
+        });
+    </script>
+</body>
+</html>
