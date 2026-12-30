@@ -1,0 +1,1251 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Турнир по настольному теннису — Клубный матч-центр</title>
+<style>
+  :root {
+    --bg: #0b0f17;
+    --card: #121826;
+    --card2: #182032;
+    --border: #263149;
+    --text: #e6edf7;
+    --muted: #8fa0be;
+    --accent: #3b82f6;
+    --accent-hover: #2563eb;
+    --green: #10b981;
+    --amber: #f59e0b;
+    --red: #ef4444;
+    --purple: #8b5cf6;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, Arial, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.45;
+    padding-bottom: 48px;
+  }
+  header {
+    background: linear-gradient(180deg, #131c2e 0%, #0d1320 100%);
+    border-bottom: 1px solid var(--border);
+    padding: 16px 24px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 12px;
+  }
+  .brand { display: flex; align-items: center; gap: 12px; }
+  .logo {
+    width: 38px; height: 38px; border-radius: 10px;
+    background: linear-gradient(135deg, var(--accent), #1d4ed8);
+    display: flex; align-items: center; justify-content: center;
+    font-weight: 800; font-size: 18px; color: #fff;
+    box-shadow: 0 4px 12px rgba(59,130,246,0.35);
+  }
+  .brand h1 { font-size: 18px; font-weight: 700; letter-spacing: 0.2px; }
+  .brand span { font-size: 12px; color: var(--muted); display: block; }
+  .nav-tabs { display: flex; gap: 6px; flex-wrap: wrap; }
+  .nav-btn {
+    background: var(--card2); color: var(--muted);
+    border: 1px solid var(--border);
+    padding: 9px 16px; border-radius: 8px;
+    cursor: pointer; font-weight: 600; font-size: 13px;
+    transition: all 0.15s;
+  }
+  .nav-btn:hover { color: var(--text); border-color: var(--accent); }
+  .nav-btn.active {
+    background: var(--accent); color: #fff; border-color: var(--accent);
+    box-shadow: 0 2px 10px rgba(59,130,246,0.3);
+  }
+  .container { max-width: 1280px; margin: 0 auto; padding: 20px 24px; }
+  .tab { display: none; }
+  .tab.active { display: block; }
+
+  .grid-2 { display: grid; grid-template-columns: 1.15fr 0.85fr; gap: 20px; }
+  @media (max-width: 960px) { .grid-2 { grid-template-columns: 1fr; } }
+
+  .card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 18px 20px;
+    margin-bottom: 18px;
+  }
+  .card-title {
+    font-size: 15px; font-weight: 700; margin-bottom: 12px;
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  }
+  .badge {
+    font-size: 11px; font-weight: 700; padding: 3px 8px; border-radius: 999px;
+    background: var(--card2); border: 1px solid var(--border); color: var(--muted);
+  }
+  .badge.blue { background: rgba(59,130,246,0.15); border-color: rgba(59,130,246,0.4); color: #93c5fd; }
+  .badge.green { background: rgba(16,185,129,0.15); border-color: rgba(16,185,129,0.4); color: #6ee7b7; }
+  .badge.amber { background: rgba(245,158,11,0.15); border-color: rgba(245,158,11,0.4); color: #fcd34d; }
+  .badge.red { background: rgba(239,68,68,0.15); border-color: rgba(239,68,68,0.4); color: #fca5a5; }
+
+  .players-grid {
+    display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px;
+  }
+  .player-chip {
+    background: var(--card2); border: 1px solid var(--border);
+    border-radius: 9px; padding: 8px 10px;
+    display: flex; align-items: center; justify-content: space-between; gap: 6px;
+    cursor: pointer; transition: all 0.15s; user-select: none;
+  }
+  .player-chip:hover { border-color: var(--accent); }
+  .player-chip.selected {
+    background: rgba(59,130,246,0.18); border-color: var(--accent); color: #fff;
+  }
+  .player-name { font-size: 13px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .del-btn {
+    background: transparent; border: none; color: var(--muted);
+    cursor: pointer; font-size: 15px; line-height: 1; padding: 2px 4px; border-radius: 4px;
+  }
+  .del-btn:hover { background: rgba(239,68,68,0.2); color: var(--red); }
+
+  .row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+  .field { display: flex; flex-direction: column; gap: 4px; flex: 1; min-width: 120px; }
+  label { font-size: 12px; color: var(--muted); font-weight: 600; }
+  input[type="text"], input[type="number"], select {
+    background: var(--card2); color: var(--text);
+    border: 1px solid var(--border); border-radius: 8px;
+    padding: 9px 11px; font-size: 13px; outline: none; width: 100%;
+  }
+  input:focus, select:focus { border-color: var(--accent); }
+
+  .btn {
+    background: var(--card2); color: var(--text);
+    border: 1px solid var(--border); border-radius: 8px;
+    padding: 9px 14px; font-size: 13px; font-weight: 600;
+    cursor: pointer; transition: all 0.15s;
+  }
+  .btn:hover:not(:disabled) { border-color: var(--accent); }
+  .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+  .btn-primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .btn-primary:hover:not(:disabled) { background: var(--accent-hover); }
+  .btn-green { background: var(--green); border-color: var(--green); color: #062118; }
+  .btn-amber { background: var(--amber); border-color: var(--amber); color: #241602; }
+  .btn-red { background: rgba(239,68,68,0.18); border-color: rgba(239,68,68,0.5); color: #fca5a5; }
+  .btn-sm { padding: 5px 9px; font-size: 12px; }
+
+  .seg-group { display: flex; gap: 6px; flex-wrap: wrap; }
+  .seg-btn {
+    flex: 1; min-width: 70px;
+    background: var(--card2); color: var(--muted);
+    border: 1px solid var(--border); border-radius: 8px;
+    padding: 8px 10px; font-size: 12px; font-weight: 700;
+    cursor: pointer; text-align: center; transition: all 0.15s;
+  }
+  .seg-btn.active {
+    background: rgba(59,130,246,0.2); border-color: var(--accent); color: #fff;
+  }
+
+  .kpi-grid {
+    display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-top: 12px;
+  }
+  @media (max-width: 640px) { .kpi-grid { grid-template-columns: repeat(2, 1fr); } }
+  .kpi {
+    background: var(--card2); border: 1px solid var(--border);
+    border-radius: 10px; padding: 10px 12px;
+  }
+  .kpi .k-label { font-size: 11px; color: var(--muted); font-weight: 600; }
+  .kpi .k-val { font-size: 17px; font-weight: 800; margin-top: 2px; }
+  .kpi .k-sub { font-size: 11px; color: var(--green); margin-top: 2px; font-weight: 600; }
+
+  .manual-groups { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 10px; }
+  .group-box {
+    background: var(--card2); border: 1px solid var(--border); border-radius: 10px; padding: 10px;
+    min-height: 90px;
+  }
+  .group-box h4 { font-size: 12px; color: var(--muted); margin-bottom: 8px; }
+  .mini-player {
+    display: flex; align-items: center; justify-content: space-between;
+    background: var(--card); border: 1px solid var(--border);
+    padding: 5px 8px; border-radius: 7px; margin-bottom: 6px; font-size: 12px; font-weight: 600;
+  }
+
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th, td {
+    padding: 9px 10px; text-align: left; border-bottom: 1px solid var(--border);
+  }
+  th { font-size: 11px; text-transform: uppercase; letter-spacing: 0.4px; color: var(--muted); font-weight: 700; }
+  tr:last-child td { border-bottom: none; }
+  .num { text-align: center; font-variant-numeric: tabular-nums; }
+  .qualify { border-left: 3px solid var(--green); }
+
+  .tables-grid {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 16px;
+  }
+  .live-table-card {
+    background: var(--card); border: 1px solid var(--border); border-radius: 14px;
+    padding: 16px; display: flex; flex-direction: column; gap: 12px;
+  }
+  .live-table-card.active-match { border-color: rgba(59,130,246,0.6); }
+  .scoreboard {
+    display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 10px;
+    background: var(--card2); border: 1px solid var(--border); border-radius: 12px; padding: 14px 10px;
+  }
+  .side { text-align: center; display: flex; flex-direction: column; gap: 6px; align-items: center; }
+  .side-name { font-size: 15px; font-weight: 800; }
+  .serve-dot {
+    font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 999px;
+    background: rgba(245,158,11,0.18); color: #fcd34d; border: 1px solid rgba(245,158,11,0.45);
+    visibility: hidden;
+  }
+  .serve-dot.on { visibility: visible; }
+  .big-pts {
+    font-size: 38px; font-weight: 900; line-height: 1; font-variant-numeric: tabular-nums;
+  }
+  .sets-pill {
+    font-size: 12px; font-weight: 700; color: var(--muted);
+    background: var(--card); border: 1px solid var(--border); border-radius: 999px; padding: 3px 10px;
+  }
+  .vs-col { text-align: center; font-size: 11px; color: var(--muted); font-weight: 700; }
+  .pts-controls { display: flex; gap: 6px; justify-content: center; }
+  .pts-btn {
+    width: 44px; height: 34px; border-radius: 8px; font-size: 16px; font-weight: 800;
+    border: 1px solid var(--border); background: var(--card); color: var(--text); cursor: pointer;
+  }
+  .pts-btn.plus { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .pts-btn:hover { filter: brightness(1.1); }
+
+  .podium {
+    display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-top: 12px;
+  }
+  @media (max-width: 760px) { .podium { grid-template-columns: repeat(2, 1fr); } }
+  .podium-card {
+    background: var(--card2); border: 1px solid var(--border); border-radius: 12px; padding: 14px;
+    text-align: center; position: relative; overflow: hidden;
+  }
+  .podium-card.p1 { border-color: #eab308; background: linear-gradient(180deg, rgba(234,179,8,0.14), var(--card2)); }
+  .podium-card.p2 { border-color: #94a3b8; background: linear-gradient(180deg, rgba(148,163,184,0.12), var(--card2)); }
+  .podium-card.p3 { border-color: #d97706; background: linear-gradient(180deg, rgba(217,119,6,0.12), var(--card2)); }
+  .podium-card.p4 { border-color: #3b82f6; background: linear-gradient(180deg, rgba(59,130,246,0.10), var(--card2)); }
+  .place-tag { font-size: 12px; font-weight: 800; color: var(--muted); }
+  .winner-name { font-size: 17px; font-weight: 800; margin: 6px 0; min-height: 24px; }
+  .prize-sum { font-size: 18px; font-weight: 900; color: var(--green); }
+  .bonus-tag { font-size: 11px; color: #fcd34d; margin-top: 4px; font-weight: 700; min-height: 16px; }
+  .cert-code { font-size: 11px; color: #93c5fd; margin-top: 4px; font-family: monospace; }
+
+  .playoff-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 14px; }
+  .po-card {
+    background: var(--card2); border: 1px solid var(--border); border-radius: 12px; padding: 14px;
+  }
+  .po-title { font-size: 12px; font-weight: 700; color: var(--muted); margin-bottom: 8px; display: flex; justify-content: space-between; }
+  .po-line { display: flex; justify-content: space-between; align-items: center; padding: 6px 0; font-weight: 700; font-size: 14px; }
+  .warn {
+    background: rgba(245,158,11,0.12); border: 1px solid rgba(245,158,11,0.4);
+    color: #fcd34d; border-radius: 9px; padding: 9px 12px; font-size: 12px; font-weight: 600; margin-top: 10px;
+  }
+  .muted { color: var(--muted); font-size: 12px; }
+  .hr { height: 1px; background: var(--border); margin: 14px 0; }
+  .empty { text-align: center; padding: 28px 16px; color: var(--muted); font-size: 13px; }
+  .queue-item {
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    padding: 8px 10px; background: var(--card2); border: 1px solid var(--border);
+    border-radius: 8px; margin-bottom: 6px; font-size: 13px;
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="brand">
+    <div class="logo">TT</div>
+    <div>
+      <h1>Клубный турнир по настольному теннису</h1>
+      <span>Локальная версия для ноутбука · Автосохранение</span>
+    </div>
+  </div>
+  <nav class="nav-tabs">
+    <button class="nav-btn active" data-tab="setup">1. Игроки и настройки</button>
+    <button class="nav-btn" data-tab="groups">2. Группы и таблицы</button>
+    <button class="nav-btn" data-tab="tables">3. Столы (Live)</button>
+    <button class="nav-btn" data-tab="playoff">4. Плей-офф и призы</button>
+  </nav>
+</header>
+
+<div class="container">
+
+  <!-- TAB 1: SETUP -->
+  <section id="tab-setup" class="tab active">
+    <div class="grid-2">
+      <!-- Left: Players -->
+      <div>
+        <div class="card">
+          <div class="card-title">
+            <span>Состав участников</span>
+            <span class="badge blue" id="selectedCountBadge">Выбрано: 0 / 12</span>
+          </div>
+          <div class="row" style="margin-bottom: 12px;">
+            <input type="text" id="newPlayerInput" placeholder="Имя нового игрока (сохранится навсегда)" style="flex:1;">
+            <button class="btn btn-primary" id="addPlayerBtn">+ Добавить</button>
+          </div>
+          <div class="players-grid" id="playersGrid"></div>
+          <div id="limitWarn" class="warn" style="display:none;">
+            Выбрано больше 12 игроков! Лимит клуба — 12 человек. Остальных лучше записать в резерв на следующий турнир.
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-title">
+            <span>Распределение по группам</span>
+            <span class="badge" id="groupModeBadge">Авто</span>
+          </div>
+          <div class="row" style="margin-bottom:10px;">
+            <div class="seg-group" style="flex:1;">
+              <button class="seg-btn active" data-gcount="auto" id="gcAuto">Авто</button>
+              <button class="seg-btn" data-gcount="1" id="gc1">1 группа</button>
+              <button class="seg-btn" data-gcount="2" id="gc2">2 группы</button>
+            </div>
+            <button class="btn btn-amber" id="randomDistBtn">🎲 Распределить случайно</button>
+          </div>
+          <div id="manualGroupsArea">
+            <div class="muted" style="margin-bottom:6px;">Можно распределить вручную — кликай кнопки «В А» / «В Б» у нераспределённых игроков или «×» чтобы убрать из группы:</div>
+            <div id="unassignedList" class="row" style="gap:6px; margin-bottom:8px;"></div>
+            <div class="manual-groups" id="manualGroupBoxes">
+              <div class="group-box">
+                <h4>Группа А (<span id="countA">0</span>)</h4>
+                <div id="listA"></div>
+              </div>
+              <div class="group-box" id="boxB">
+                <h4>Группа Б (<span id="countB">0</span>)</h4>
+                <div id="listB"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Right: Settings & Finance -->
+      <div>
+        <div class="card">
+          <div class="card-title">
+            <span>Финансы, доля клуба и призы (50 / 25 / 17 / 8%)</span>
+            <span class="badge green" id="bonusTierBadge">Без бонусных часов</span>
+          </div>
+          <div class="row" style="margin-bottom:10px;">
+            <div class="field">
+              <label>Взнос с игрока (сом)</label>
+              <input type="number" id="entryFeeInput" value="500" min="0" step="50">
+            </div>
+            <div class="field">
+              <label>Режим доли клуба</label>
+              <select id="clubModeSelect">
+                <option value="club">Клубный (35%, мин. порог)</option>
+                <option value="amateur">Любители (0% клубу)</option>
+                <option value="custom">Свой % клубу</option>
+              </select>
+            </div>
+          </div>
+          <div class="row" style="margin-bottom:10px;" id="clubParamsRow">
+            <div class="field">
+              <label>Доля клуба (%)</label>
+              <input type="number" id="clubPctInput" value="35" min="0" max="90" step="1">
+            </div>
+            <div class="field">
+              <label>Мин. клубу (сом)</label>
+              <input type="number" id="clubMinInput" value="2000" min="0" step="100">
+            </div>
+          </div>
+
+          <div class="kpi-grid">
+            <div class="kpi">
+              <div class="k-label">Общая касса</div>
+              <div class="k-val" id="kpiTotal">0 сом</div>
+              <div class="k-sub" id="kpiPlayersSub">0 игроков</div>
+            </div>
+            <div class="kpi">
+              <div class="k-label">Доля клуба</div>
+              <div class="k-val" id="kpiClub" style="color:#fcd34d;">0 сом</div>
+              <div class="k-sub" id="kpiClubSub">—</div>
+            </div>
+            <div class="kpi" style="grid-column: span 2;">
+              <div class="k-label">Призовой фонд (50 / 25 / 17 / 8%)</div>
+              <div class="k-val" id="kpiPrize" style="color:var(--green);">0 сом</div>
+              <div class="k-sub" id="kpiBonusRule">До 3 000 сом: без часов · 3 000–5 999: +1ч (3,4 м.) · 6 000+: +1ч/+1ч/+2ч (2–4 м.)</div>
+            </div>
+          </div>
+
+          <div class="kpi-grid" style="margin-top:8px;">
+            <div class="kpi"><div class="k-label">1 место (50%)</div><div class="k-val" id="p1Val">0</div><div class="k-sub" id="p1Bonus">Деньги</div></div>
+            <div class="kpi"><div class="k-label">2 место (25%)</div><div class="k-val" id="p2Val">0</div><div class="k-sub" id="p2Bonus">Деньги</div></div>
+            <div class="kpi"><div class="k-label">3 место (17%)</div><div class="k-val" id="p3Val">0</div><div class="k-sub" id="p3Bonus">Деньги</div></div>
+            <div class="kpi"><div class="k-label">4 место (8%)</div><div class="k-val" id="p4Val">0</div><div class="k-sub" id="p4Bonus">Деньги</div></div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-title"><span>Параметры матчей и столов</span></div>
+          <div class="row" style="margin-bottom:10px;">
+            <div class="field">
+              <label>Столов одновременно</label>
+              <div class="seg-group" id="tablesCountSeg">
+                <button class="seg-btn" data-tcount="1">1 стол</button>
+                <button class="seg-btn active" data-tcount="2">2 стола</button>
+                <button class="seg-btn" data-tcount="3">3 стола</button>
+                <button class="seg-btn" data-tcount="4">4 стола</button>
+              </div>
+            </div>
+          </div>
+          <div class="row" style="margin-bottom:10px;">
+            <div class="field">
+              <label>Формат матча (мин. побед по партиям)</label>
+              <div class="seg-group" id="bestOfSeg">
+                <button class="seg-btn active" data-bo="2">До 2 побед (BO3)</button>
+                <button class="seg-btn" data-bo="3">До 3 побед (BO5)</button>
+              </div>
+            </div>
+          </div>
+          <div class="row" style="margin-bottom:12px;">
+            <div class="field">
+              <label>Формат плей-офф</label>
+              <select id="playoffFormatSelect">
+                <option value="cross">Крест-накрест (1А vs 2Б, 1Б vs 2А → Финал и за 3-е)</option>
+                <option value="direct">Стыковые напрямую (1А vs 1Б за 1–2 м., 2А vs 2Б за 3–4 м.)</option>
+              </select>
+            </div>
+          </div>
+          <div class="row" style="margin-bottom:14px;">
+            <div class="field">
+              <label>Код турнира (для защиты сертификатов)</label>
+              <input type="text" id="tournamentCodeInput" value="TT-01">
+            </div>
+            <div class="field">
+              <label>Смена подачи</label>
+              <input type="text" value="Каждые 2 очка (после 10:10 — по 1)" disabled>
+            </div>
+          </div>
+          <button class="btn btn-green" id="startTournamentBtn" style="width:100%; padding:13px; font-size:15px;">
+            🚀 Начать турнир и рассадить по столам
+          </button>
+          <button class="btn btn-red btn-sm" id="resetTournamentBtn" style="width:100%; margin-top:8px;">
+            Сбросить текущий турнир (игроки сохранятся)
+          </button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- TAB 2: GROUPS -->
+  <section id="tab-groups" class="tab">
+    <div id="groupsContent">
+      <div class="card empty">Сначала выберите игроков и нажмите «Начать турнир» на первой вкладке.</div>
+    </div>
+  </section>
+
+  <!-- TAB 3: LIVE TABLES -->
+  <section id="tab-tables" class="tab">
+    <div class="card">
+      <div class="row" style="justify-content:space-between;">
+        <div class="row">
+          <span style="font-weight:700;">Активные столы:</span>
+          <div class="seg-group" id="liveTablesSeg">
+            <button class="seg-btn" data-ltcount="1">1</button>
+            <button class="seg-btn active" data-ltcount="2">2</button>
+            <button class="seg-btn" data-ltcount="3">3</button>
+            <button class="seg-btn" data-ltcount="4">4</button>
+          </div>
+        </div>
+        <div class="row">
+          <button class="btn btn-primary" id="autoAssignBtn">⚡ Автоматически рассадить свободные пары</button>
+        </div>
+      </div>
+    </div>
+    <div class="tables-grid" id="tablesGrid"></div>
+    <div class="card" style="margin-top:18px;">
+      <div class="card-title">
+        <span>Очередь оставшихся матчей</span>
+        <span class="badge" id="queueCountBadge">0</span>
+      </div>
+      <div id="queueList"><div class="empty">Очередь пуста.</div></div>
+    </div>
+  </section>
+
+  <!-- TAB 4: PLAYOFF -->
+  <section id="tab-playoff" class="tab">
+    <div class="card">
+      <div class="row" style="justify-content:space-between;">
+        <div>
+          <h3 style="font-size:16px;">Плей-офф и итоговый пьедестал (1–4 места)</h3>
+          <div class="muted">Классические очки ITTF: победа = 2 очка, поражение = 1 очко.</div>
+        </div>
+        <div class="row">
+          <select id="playoffFormatTabSelect" style="width:auto;">
+            <option value="cross">Крест-накрест (с полуфиналами)</option>
+            <option value="direct">Стыковые (1А vs 1Б, 2А vs 2Б)</option>
+          </select>
+          <button class="btn btn-primary" id="buildPlayoffBtn">Сформировать / обновить сетку</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="playoffMatchesArea" class="playoff-grid"></div>
+
+    <div class="card" style="margin-top:18px;">
+      <div class="card-title">
+        <span>Итоговый подиум и призы</span>
+        <span class="badge green" id="podiumPrizeBadge">Банк: 0 сом</span>
+      </div>
+      <div class="podium" id="podiumGrid"></div>
+      <div class="hr"></div>
+      <div class="muted">
+        <strong>Защита бонусных часов:</strong> каждый сертификат получает уникальный код вида <code id="codeExample">TT-01-P2</code>.
+        Отмечайте выданные часы в локальном журнале ниже (до 17:00, сгорает через 7–14 дней).
+      </div>
+      <div id="certsLog" style="margin-top:10px;"></div>
+    </div>
+  </section>
+
+</div>
+
+<script>
+const DEFAULT_PLAYERS = [
+  "Бексултан","Азамат","Нурлан","Эрмек","Данияр","Тилек","Айбек","Максат",
+  "Самат","Канат","Руслан","Элдияр","Бакыт","Тимур","Улан","Мирлан",
+  "Алмаз","Сыймык","Адилет","Нурбек","Жанболот"
+];
+const STORAGE_KEY = "tt_club_tournament_v5";
+
+function makeDefaultState() {
+  const today = new Date();
+  const code = `TT-${String(today.getDate()).padStart(2,'0')}${String(today.getMonth()+1).padStart(2,'0')}`;
+  return {
+    players: [...DEFAULT_PLAYERS],
+    selected: [],
+    groupCountMode: "auto", // auto | 1 | 2
+    groupA: [],
+    groupB: [],
+    entryFee: 500,
+    clubMode: "club", // club | amateur | custom
+    clubPct: 35,
+    clubMin: 2000,
+    tablesCount: 2,
+    bestOfWins: 2, // 2 or 3
+    playoffFormat: "cross", // cross | direct
+    tournamentCode: code,
+    started: false,
+    actualGroups: 2,
+    matches: [], // {id, stage: 'A'|'B'|'SF1'|'SF2'|'F'|'M3', label, p1, p2, s1, s2, pts1, pts2, server: 1|2, initialServer: 1|2, done, winner, table: null|1..4}
+    usedCerts: {} // code: boolean
+  };
+}
+
+let state = loadState();
+
+function loadState() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) return makeDefaultState();
+    const parsed = JSON.parse(raw);
+    return { ...makeDefaultState(), ...parsed };
+  } catch (e) {
+    return makeDefaultState();
+  }
+}
+function saveState() {
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+}
+
+function round50(n) {
+  return Math.round(n / 50) * 50;
+}
+
+function calcFinance() {
+  const count = state.started
+    ? (new Set([...state.groupA, ...state.groupB])).size
+    : state.selected.length;
+  const fee = Math.max(0, Number(state.entryFee) || 0);
+  const total = count * fee;
+
+  let club = 0;
+  let clubNote = "Без удержания";
+  if (state.clubMode === "amateur" || total === 0) {
+    club = 0;
+    clubNote = "0% (всё в призы)";
+  } else {
+    const pct = Math.max(0, Math.min(90, Number(state.clubPct) || 0));
+    const minClub = Math.max(0, Number(state.clubMin) || 0);
+    const byPct = Math.round(total * pct / 100);
+    if (total > 0 && count >= 6 && state.clubMode === "club") {
+      club = Math.min(total, Math.max(byPct, minClub));
+      clubNote = byPct >= minClub ? `${pct}% от кассы` : `Мин. порог ${minClub} сом`;
+    } else {
+      club = Math.min(total, byPct);
+      clubNote = `${pct}% от кассы`;
+    }
+  }
+
+  const prize = Math.max(0, total - club);
+  let p1 = round50(prize * 0.50);
+  let p2 = round50(prize * 0.25);
+  let p3 = round50(prize * 0.17);
+  let p4 = Math.max(0, prize - p1 - p2 - p3);
+
+  // Bonus hours until 17:00 based on total pool
+  let b = { 1: 0, 2: 0, 3: 0, 4: 0, label: "Без бонусных часов" };
+  if (total >= 6000) {
+    b = { 1: 0, 2: 1, 3: 1, 4: 2, label: "Крупный (6 000+): +1ч / +1ч / +2ч" };
+  } else if (total >= 3000) {
+    b = { 1: 0, 2: 0, 3: 1, 4: 1, label: "Средний (3 000–5 999): +1ч (3 и 4 м.)" };
+  }
+  return { count, fee, total, club, clubNote, prize, prizes: [p1, p2, p3, p4], bonus: b };
+}
+
+function getEffectiveGroupCount() {
+  if (state.groupCountMode === "1") return 1;
+  if (state.groupCountMode === "2") return 2;
+  return state.selected.length <= 5 ? 1 : 2;
+}
+
+// Navigation
+document.querySelectorAll(".nav-btn").forEach(btn => {
+  btn.addEventListener("click", () => switchTab(btn.dataset.tab));
+});
+function switchTab(name) {
+  document.querySelectorAll(".nav-btn").forEach(b => b.classList.toggle("active", b.dataset.tab === name));
+  document.querySelectorAll(".tab").forEach(t => t.classList.toggle("active", t.id === "tab-" + name));
+  renderAll();
+}
+
+// Render Setup
+function renderSetup() {
+  const grid = document.getElementById("playersGrid");
+  grid.innerHTML = "";
+  state.players.forEach(name => {
+    const sel = state.selected.includes(name);
+    const chip = document.createElement("div");
+    chip.className = "player-chip" + (sel ? " selected" : "");
+    chip.innerHTML = `<span class="player-name">${name}</span><button class="del-btn" title="Удалить">×</button>`;
+    chip.addEventListener("click", (e) => {
+      if (e.target.classList.contains("del-btn")) {
+        if (confirm(`Удалить игрока «${name}» из списка?`)) {
+          state.players = state.players.filter(p => p !== name);
+          state.selected = state.selected.filter(p => p !== name);
+          state.groupA = state.groupA.filter(p => p !== name);
+          state.groupB = state.groupB.filter(p => p !== name);
+          saveState(); renderAll();
+        }
+        return;
+      }
+      if (sel) {
+        state.selected = state.selected.filter(p => p !== name);
+        state.groupA = state.groupA.filter(p => p !== name);
+        state.groupB = state.groupB.filter(p => p !== name);
+      } else {
+        state.selected.push(name);
+      }
+      saveState(); renderAll();
+    });
+    grid.appendChild(chip);
+  });
+
+  const c = state.selected.length;
+  const badge = document.getElementById("selectedCountBadge");
+  badge.textContent = `Выбрано: ${c} / 12`;
+  badge.className = "badge " + (c > 12 ? "red" : "blue");
+  document.getElementById("limitWarn").style.display = c > 12 ? "block" : "none";
+
+  // Group mode buttons
+  document.getElementById("gcAuto").classList.toggle("active", state.groupCountMode === "auto");
+  document.getElementById("gc1").classList.toggle("active", state.groupCountMode === "1");
+  document.getElementById("gc2").classList.toggle("active", state.groupCountMode === "2");
+  const effG = getEffectiveGroupCount();
+  document.getElementById("groupModeBadge").textContent =
+    state.groupCountMode === "auto" ? `Авто (${effG === 1 ? "1 группа" : "2 группы"})` : (effG === 1 ? "1 группа" : "2 группы");
+
+  document.getElementById("boxB").style.display = effG === 2 ? "block" : "none";
+
+  // Unassigned
+  const assigned = new Set([...state.groupA, ...(effG === 2 ? state.groupB : [])]);
+  const unassigned = state.selected.filter(p => !assigned.has(p));
+  const uEl = document.getElementById("unassignedList");
+  uEl.innerHTML = "";
+  unassigned.forEach(p => {
+    const wrap = document.createElement("div");
+    wrap.className = "mini-player";
+    wrap.style.gap = "6px";
+    wrap.innerHTML = `<span>${p}</span>` +
+      `<div style="display:flex;gap:4px;">` +
+      `<button class="btn btn-sm btn-primary" data-to="A">${effG === 1 ? "В группу" : "В А"}</button>` +
+      (effG === 2 ? `<button class="btn btn-sm btn-amber" data-to="B">В Б</button>` : "") +
+      `</div>`;
+    wrap.querySelectorAll("button").forEach(b => {
+      b.onclick = () => {
+        if (b.dataset.to === "A") state.groupA.push(p);
+        else state.groupB.push(p);
+        saveState(); renderAll();
+      };
+    });
+    uEl.appendChild(wrap);
+  });
+
+  // Group lists
+  const listA = document.getElementById("listA");
+  const listB = document.getElementById("listB");
+  listA.innerHTML = ""; listB.innerHTML = "";
+  state.groupA.forEach(p => {
+    const el = document.createElement("div");
+    el.className = "mini-player";
+    el.innerHTML = `<span>${p}</span><button class="del-btn">×</button>`;
+    el.querySelector("button").onclick = () => { state.groupA = state.groupA.filter(x => x !== p); saveState(); renderAll(); };
+    listA.appendChild(el);
+  });
+  state.groupB.forEach(p => {
+    const el = document.createElement("div");
+    el.className = "mini-player";
+    el.innerHTML = `<span>${p}</span><button class="del-btn">×</button>`;
+    el.querySelector("button").onclick = () => { state.groupB = state.groupB.filter(x => x !== p); saveState(); renderAll(); };
+    listB.appendChild(el);
+  });
+  document.getElementById("countA").textContent = state.groupA.length;
+  document.getElementById("countB").textContent = state.groupB.length;
+
+  // Finance inputs
+  document.getElementById("entryFeeInput").value = state.entryFee;
+  document.getElementById("clubModeSelect").value = state.clubMode;
+  document.getElementById("clubPctInput").value = state.clubPct;
+  document.getElementById("clubMinInput").value = state.clubMin;
+  document.getElementById("clubParamsRow").style.display = state.clubMode === "amateur" ? "none" : "flex";
+  document.getElementById("tournamentCodeInput").value = state.tournamentCode;
+  document.getElementById("playoffFormatSelect").value = state.playoffFormat;
+  document.getElementById("playoffFormatTabSelect").value = state.playoffFormat;
+
+  const fin = calcFinance();
+  document.getElementById("kpiTotal").textContent = `${fin.total.toLocaleString()} сом`;
+  document.getElementById("kpiPlayersSub").textContent = `${fin.count} игроков × ${fin.fee} сом`;
+  document.getElementById("kpiClub").textContent = `${fin.club.toLocaleString()} сом`;
+  document.getElementById("kpiClubSub").textContent = fin.clubNote;
+  document.getElementById("kpiPrize").textContent = `${fin.prize.toLocaleString()} сом`;
+  document.getElementById("bonusTierBadge").textContent = fin.bonus.label;
+  [1,2,3,4].forEach(pl => {
+    document.getElementById(`p${pl}Val`).textContent = `${fin.prizes[pl-1].toLocaleString()} сом`;
+    const hrs = fin.bonus[pl];
+    document.getElementById(`p${pl}Bonus`).textContent = hrs > 0 ? `+${hrs} ч. до 17:00` : "Только деньги";
+  });
+
+  // Tables count & Best of
+  document.querySelectorAll("#tablesCountSeg .seg-btn").forEach(b => b.classList.toggle("active", Number(b.dataset.tcount) === state.tablesCount));
+  document.querySelectorAll("#liveTablesSeg .seg-btn").forEach(b => b.classList.toggle("active", Number(b.dataset.ltcount) === state.tablesCount));
+  document.querySelectorAll("#bestOfSeg .seg-btn").forEach(b => b.classList.toggle("active", Number(b.dataset.bo) === state.bestOfWins));
+}
+
+// Setup Event Listeners
+document.getElementById("addPlayerBtn").onclick = () => {
+  const inp = document.getElementById("newPlayerInput");
+  const name = inp.value.trim();
+  if (!name) return;
+  if (!state.players.includes(name)) state.players.unshift(name);
+  if (!state.selected.includes(name)) state.selected.push(name);
+  inp.value = "";
+  saveState(); renderAll();
+};
+document.getElementById("newPlayerInput").addEventListener("keydown", e => {
+  if (e.key === "Enter") document.getElementById("addPlayerBtn").click();
+});
+
+document.querySelectorAll("[data-gcount]").forEach(b => {
+  b.onclick = () => {
+    state.groupCountMode = b.dataset.gcount;
+    if (getEffectiveGroupCount() === 1) {
+      state.groupA = [...new Set([...state.groupA, ...state.groupB])];
+      state.groupB = [];
+    }
+    saveState(); renderAll();
+  };
+});
+
+document.getElementById("randomDistBtn").onclick = () => {
+  if (state.selected.length < 3) { alert("Выберите хотя бы 3 игроков."); return; }
+  const shuffled = [...state.selected].sort(() => Math.random() - 0.5);
+  const effG = getEffectiveGroupCount();
+  if (effG === 1) {
+    state.groupA = shuffled;
+    state.groupB = [];
+  } else {
+    state.groupA = [];
+    state.groupB = [];
+    shuffled.forEach((p, idx) => (idx % 2 === 0 ? state.groupA : state.groupB).push(p));
+  }
+  saveState(); renderAll();
+};
+
+["entryFeeInput","clubPctInput","clubMinInput"].forEach(id => {
+  document.getElementById(id).oninput = (e) => {
+    if (id === "entryFeeInput") state.entryFee = Number(e.target.value) || 0;
+    if (id === "clubPctInput") state.clubPct = Number(e.target.value) || 0;
+    if (id === "clubMinInput") state.clubMin = Number(e.target.value) || 0;
+    saveState(); renderSetup();
+  };
+});
+document.getElementById("clubModeSelect").onchange = (e) => {
+  state.clubMode = e.target.value;
+  if (state.clubMode === "club") { state.clubPct = 35; state.clubMin = 2000; }
+  saveState(); renderAll();
+};
+document.getElementById("tournamentCodeInput").oninput = (e) => {
+  state.tournamentCode = e.target.value.trim() || "TT-01";
+  saveState();
+};
+document.getElementById("playoffFormatSelect").onchange = (e) => {
+  state.playoffFormat = e.target.value; saveState(); renderAll();
+};
+document.getElementById("playoffFormatTabSelect").onchange = (e) => {
+  state.playoffFormat = e.target.value; saveState(); renderAll();
+};
+
+document.querySelectorAll("#tablesCountSeg .seg-btn").forEach(b => {
+  b.onclick = () => { state.tablesCount = Number(b.dataset.tcount); saveState(); renderAll(); };
+});
+document.querySelectorAll("#liveTablesSeg .seg-btn").forEach(b => {
+  b.onclick = () => { state.tablesCount = Number(b.dataset.ltcount); autoAssignTables(); saveState(); renderAll(); };
+});
+document.querySelectorAll("#bestOfSeg .seg-btn").forEach(b => {
+  b.onclick = () => { state.bestOfWins = Number(b.dataset.bo); saveState(); renderAll(); };
+});
+
+function buildRoundRobin(players, stage) {
+  const list = [];
+  let idx = 1;
+  for (let i = 0; i < players.length; i++) {
+    for (let j = i + 1; j < players.length; j++) {
+      list.push({
+        id: `${stage}_${idx++}`,
+        stage,
+        label: stage === "A" ? (state.actualGroups === 1 ? "Общая группа" : "Группа А") : "Группа Б",
+        p1: players[i], p2: players[j],
+        s1: 0, s2: 0, pts1: 0, pts2: 0,
+        initialServer: 1, done: false, winner: null, table: null
+      });
+    }
+  }
+  return list;
+}
+
+document.getElementById("startTournamentBtn").onclick = () => {
+  const effG = getEffectiveGroupCount();
+  if (state.selected.length < 3) { alert("Выберите минимум 3 игроков."); return; }
+  if (state.groupA.length === 0 && state.groupB.length === 0) {
+    // Auto distribute randomly if not distributed yet
+    document.getElementById("randomDistBtn").click();
+  }
+  if (effG === 2 && (state.groupA.length < 2 || state.groupB.length < 2)) {
+    alert("Для 2 групп нужно минимум по 2 игрока в каждой группе.");
+    return;
+  }
+  if (effG === 1 && state.groupA.length < 3) {
+    alert("Для 1 группы нужно минимум 3 игрока.");
+    return;
+  }
+  state.actualGroups = effG;
+  state.started = true;
+  state.matches = [
+    ...buildRoundRobin(state.groupA, "A"),
+    ...(effG === 2 ? buildRoundRobin(state.groupB, "B") : [])
+  ];
+  autoAssignTables();
+  saveState();
+  switchTab("tables");
+};
+
+document.getElementById("resetTournamentBtn").onclick = () => {
+  if (!confirm("Сбросить текущий турнир и очистить результаты? Список игроков сохранится.")) return;
+  const players = state.players;
+  state = makeDefaultState();
+  state.players = players;
+  saveState(); renderAll();
+};
+
+// Standings (ITTF: win=2, loss=1, tie-break: head-to-head -> set diff -> sets won)
+function computeStandings(players, stage) {
+  const map = {};
+  players.forEach(p => {
+    map[p] = { name: p, played: 0, wins: 0, losses: 0, pts: 0, sw: 0, sl: 0 };
+  });
+  const stageMatches = state.matches.filter(m => m.stage === stage && m.done);
+  stageMatches.forEach(m => {
+    if (!map[m.p1] || !map[m.p2]) return;
+    map[m.p1].played++; map[m.p2].played++;
+    map[m.p1].sw += m.s1; map[m.p1].sl += m.s2;
+    map[m.p2].sw += m.s2; map[m.p2].sl += m.s1;
+    if (m.winner === m.p1) {
+      map[m.p1].wins++; map[m.p1].pts += 2;
+      map[m.p2].losses++; map[m.p2].pts += 1;
+    } else {
+      map[m.p2].wins++; map[m.p2].pts += 2;
+      map[m.p1].losses++; map[m.p1].pts += 1;
+    }
+  });
+  const arr = Object.values(map);
+  arr.sort((a, b) => {
+    if (b.pts !== a.pts) return b.pts - a.pts;
+    // Head-to-head
+    const h2h = stageMatches.find(m => (m.p1 === a.name && m.p2 === b.name) || (m.p1 === b.name && m.p2 === a.name));
+    if (h2h) return h2h.winner === a.name ? -1 : 1;
+    const da = a.sw - a.sl, db = b.sw - b.sl;
+    if (db !== da) return db - da;
+    return b.sw - a.sw;
+  });
+  return arr;
+}
+
+function renderGroups() {
+  const el = document.getElementById("groupsContent");
+  if (!state.started) {
+    el.innerHTML = `<div class="card empty">Сначала выберите игроков и нажмите «Начать турнир» на первой вкладке.</div>`;
+    return;
+  }
+  const stages = state.actualGroups === 1 ? [{key:"A", title:"Общая группа", players: state.groupA}]
+    : [{key:"A", title:"Группа А", players: state.groupA}, {key:"B", title:"Группа Б", players: state.groupB}];
+
+  el.innerHTML = stages.map(st => {
+    const rows = computeStandings(st.players, st.key);
+    const qualCount = state.actualGroups === 1 ? 4 : 2;
+    const trs = rows.map((r, i) => `
+      <tr class="${i < qualCount ? 'qualify' : ''}">
+        <td class="num"><strong>${i+1}</strong></td>
+        <td><strong>${r.name}</strong></td>
+        <td class="num">${r.played}</td>
+        <td class="num">${r.wins}</td>
+        <td class="num">${r.losses}</td>
+        <td class="num">${r.sw}:${r.sl} (${r.sw-r.sl >= 0 ? '+' : ''}${r.sw-r.sl})</td>
+        <td class="num"><strong style="color:var(--green);">${r.pts}</strong></td>
+      </tr>
+    `).join("");
+
+    const mlist = state.matches.filter(m => m.stage === st.key).map(m => `
+      <div class="queue-item">
+        <span><strong>${m.p1}</strong> vs <strong>${m.p2}</strong></span>
+        <span>${m.done ? `<span class="badge green">${m.s1} : ${m.s2}</span>` : (m.table ? `<span class="badge blue">Стол ${m.table}</span>` : `<span class="badge">Ожидает</span>`)}</span>
+      </div>
+    `).join("");
+
+    return `
+      <div class="card">
+        <div class="card-title">
+          <span>${st.title}</span>
+          <span class="badge green">Выходят топ-${qualCount}</span>
+        </div>
+        <table>
+          <thead>
+            <tr>
+              <th class="num">#</th><th>Игрок</th><th class="num">И</th><th class="num">В</th><th class="num">П</th><th class="num">Партии</th><th class="num">Очки (2/1)</th>
+            </tr>
+          </thead>
+          <tbody>${trs}</tbody>
+        </table>
+        <div class="hr"></div>
+        <div>${mlist}</div>
+      </div>
+    `;
+  }).join("");
+}
+
+// Live Tables & Auto-assign
+function getBusyPlayers() {
+  const busy = new Set();
+  state.matches.forEach(m => {
+    if (!m.done && m.table && m.table <= state.tablesCount) {
+      busy.add(m.p1); busy.add(m.p2);
+    }
+  });
+  return busy;
+}
+
+function autoAssignTables() {
+  // Release tables > tablesCount
+  state.matches.forEach(m => {
+    if (!m.done && m.table && m.table > state.tablesCount) m.table = null;
+  });
+  const occupied = new Set(state.matches.filter(m => !m.done && m.table).map(m => m.table));
+  const busy = getBusyPlayers();
+  for (let t = 1; t <= state.tablesCount; t++) {
+    if (occupied.has(t)) continue;
+    const next = state.matches.find(m => !m.done && !m.table && !busy.has(m.p1) && !busy.has(m.p2));
+    if (next) {
+      next.table = t;
+      busy.add(next.p1); busy.add(next.p2);
+      occupied.add(t);
+    }
+  }
+}
+
+document.getElementById("autoAssignBtn").onclick = () => {
+  autoAssignTables(); saveState(); renderAll();
+};
+
+function getCurrentServer(m) {
+  const totalPts = m.pts1 + m.pts2;
+  const init = m.initialServer || 1;
+  if (m.pts1 >= 10 && m.pts2 >= 10) {
+    return (totalPts % 2 === 0) ? init : (init === 1 ? 2 : 1);
+  }
+  const block = Math.floor(totalPts / 2);
+  return (block % 2 === 0) ? init : (init === 1 ? 2 : 1);
+}
+
+function renderTables() {
+  const grid = document.getElementById("tablesGrid");
+  grid.innerHTML = "";
+  for (let t = 1; t <= state.tablesCount; t++) {
+    const m = state.matches.find(x => !x.done && x.table === t);
+    const card = document.createElement("div");
+    card.className = "live-table-card" + (m ? " active-match" : "");
+    if (!m) {
+      card.innerHTML = `
+        <div class="card-title" style="margin-bottom:0;">
+          <span>Стол №${t}</span>
+          <span class="badge">Свободен</span>
+        </div>
+        <div class="empty">Нет назначенного матча. Нажмите «Автоматически рассадить».</div>
+      `;
+      grid.appendChild(card);
+      continue;
+    }
+
+    const server = getCurrentServer(m);
+    const needWins = state.bestOfWins;
+    const canFinish = (m.s1 >= needWins || m.s2 >= needWins) && m.s1 !== m.s2;
+    const setWin1 = m.pts1 >= 11 && m.pts1 - m.pts2 >= 2;
+    const setWin2 = m.pts2 >= 11 && m.pts2 - m.pts1 >= 2;
+
+    card.innerHTML = `
+      <div class="card-title" style="margin-bottom:0;">
+        <span>Стол №${t} · ${m.label}</span>
+        <span class="badge blue">До ${needWins} побед · Подача: 2</span>
+      </div>
+      <div class="scoreboard">
+        <div class="side">
+          <div class="serve-dot ${server === 1 ? 'on' : ''}">● ПОДАЧА</div>
+          <div class="side-name">${m.p1}</div>
+          <div class="big-pts">${m.pts1}</div>
+          <div class="sets-pill">Партии: <strong>${m.s1}</strong></div>
+          <div class="pts-controls">
+            <button class="pts-btn" data-act="m1">−</button>
+            <button class="pts-btn plus" data-act="p1">+</button>
+          </div>
+          <button class="btn btn-sm" data-act="s1">+1 партия</button>
+        </div>
+        <div class="vs-col">VS<br><br><button class="btn btn-sm" data-act="swap" title="Сменить первого подающего">⇄</button></div>
+        <div class="side">
+          <div class="serve-dot ${server === 2 ? 'on' : ''}">● ПОДАЧА</div>
+          <div class="side-name">${m.p2}</div>
+          <div class="big-pts">${m.pts2}</div>
+          <div class="sets-pill">Партии: <strong>${m.s2}</strong></div>
+          <div class="pts-controls">
+            <button class="pts-btn" data-act="m2">−</button>
+            <button class="pts-btn plus" data-act="p2">+</button>
+          </div>
+          <button class="btn btn-sm" data-act="s2">+1 партия</button>
+        </div>
+      </div>
+      ${(setWin1 || setWin2) ? `<button class="btn btn-amber" data-act="closeSet">Зафиксировать партию (${setWin1 ? m.p1 : m.p2}) →</button>` : ''}
+      <div class="row">
+        <button class="btn btn-green" style="flex:1;" data-act="finish" ${canFinish ? '' : 'disabled'}>
+          ${canFinish ? `✅ Завершить матч (${m.s1}:${m.s2})` : `Нужно ${needWins} победы`}
+        </button>
+        <button class="btn btn-red btn-sm" data-act="force">Досрочно</button>
+      </div>
+    `;
+
+    card.querySelectorAll("button").forEach(btn => {
+      btn.onclick = () => {
+        const act = btn.dataset.act;
+        if (act === "p1") m.pts1++;
+        if (act === "m1") m.pts1 = Math.max(0, m.pts1 - 1);
+        if (act === "p2") m.pts2++;
+        if (act === "m2") m.pts2 = Math.max(0, m.pts2 - 1);
+        if (act === "swap") m.initialServer = m.initialServer === 1 ? 2 : 1;
+        if (act === "s1") m.s1++;
+        if (act === "s2") m.s2++;
+        if (act === "closeSet") {
+          if (setWin1) m.s1++; else m.s2++;
+          m.pts1 = 0; m.pts2 = 0;
+          m.initialServer = m.initialServer === 1 ? 2 : 1;
+        }
+        if (act === "finish" && canFinish) {
+          m.done = true;
+          m.winner = m.s1 > m.s2 ? m.p1 : m.p2;
+          m.table = null;
+          advancePlayoffIfReady();
+          autoAssignTables();
+        }
+        if (act === "force") {
+          const w = prompt(`Досрочное завершение (техпоражение). Кто победил?\n1 — ${m.p1}\n2 — ${m.p2}`);
+          if (w === "1" || w === "2") {
+            m.done = true;
+            m.winner = w === "1" ? m.p1 : m.p2;
+            m.s1 = w === "1" ? state.bestOfWins : 0;
+            m.s2 = w === "2" ? state.bestOfWins : 0;
+            m.table = null;
+            advancePlayoffIfReady();
+            autoAssignTables();
+          }
+        }
+        saveState(); renderAll();
+      };
+    });
+    grid.appendChild(card);
+  }
+
+  // Queue
+  const waiting = state.matches.filter(m => !m.done && !m.table);
+  document.getElementById("queueCountBadge").textContent = waiting.length;
+  const qEl = document.getElementById("queueList");
+  if (!waiting.length) {
+    qEl.innerHTML = `<div class="empty">Все матчи либо идут на столах, либо завершены.</div>`;
+  } else {
+    qEl.innerHTML = waiting.map(m => `
+      <div class="queue-item">
+        <span><span class="badge">${m.label}</span> &nbsp;<strong>${m.p1}</strong> vs <strong>${m.p2}</strong></span>
+        <span class="muted">Ожидает стол</span>
+      </div>
+    `).join("");
+  }
+}
+
+// Playoff logic
+document.getElementById("buildPlayoffBtn").onclick = () => {
+  if (!state.started) { alert("Сначала запустите турнир."); return; }
+  // Remove previous playoff matches
+  state.matches = state.matches.filter(m => m.stage === "A" || m.stage === "B");
+
+  if (state.actualGroups === 1) {
+    const st = computeStandings(state.groupA, "A");
+    if (st.length < 4) { alert("Для плей-офф нужно минимум 4 игрока."); return; }
+    if (state.playoffFormat === "cross") {
+      state.matches.push(
+        { id:"SF1", stage:"SF1", label:"Полуфинал 1 (1 vs 4)", p1: st[0].name, p2: st[3].name, s1:0, s2:0, pts1:0, pts2:0, initialServer:1, done:false, winner:null, table:null },
+        { id:"SF2", stage:"SF2", label:"Полуфинал 2 (2 vs 3)", p1: st[1].name, p2: st[2].name, s1:0, s2:0, pts1:0, pts2:0, initialServer:1, done:false, winner:null, table:null }
+      );
+    } else {
+      state.matches.push(
+        { id:"F", stage:"F", label:"Финал (1–2 место)", p1: st[0].name, p2: st[1].name, s1:0, s2:0, pts1:0, pts2:0, initialServer:1, done:false, winner:null, table:null },
+        { id:"M3", stage:"M3", label:"За 3-е место (3–4 место)", p1: st[2].name, p2: st[3].name, s1:0, s2:0, pts1:0, pts2:0, initialServer:1, done:false, winner:null, table:null }
+      );
+    }
+  } else {
+    const sA = computeStandings(state.groupA, "A");
+    const sB = computeStandings(state.groupB, "B");
+    if (sA.length < 2 || sB.length < 2) { alert("В каждой группе должно быть минимум 2 игрока."); return; }
+    if (state.playoffFormat === "cross") {
+      state.matches.push(
+        { id:"SF1", stage:"SF1", label:"Полуфинал 1 (1А vs 2Б)", p1: sA[0].name, p2: sB[1].name, s1:0, s2:0, pts1:0, pts2:0, initialServer:1, done:false, winner:null, table:null },
+        { id:"SF2", stage:"SF2", label:"Полуфинал 2 (1Б vs 2А)", p1: sB[0].name, p2: sA[1].name, s1:0, s2:0, pts1:0, pts2:0, initialServer:1, done:false, winner:null, table:null }
+      );
+    } else {
+      state.matches.push(
+        { id:"F", stage:"F", label:"Финал (1А vs 1Б)", p1: sA[0].name, p2: sB[0].name, s1:0, s2:0, pts1:0, pts2:0, initialServer:1, done:false, winner:null, table:null },
+        { id:"M3", stage:"M3", label:"За 3-е место (2А vs 2Б)", p1: sA[1].name, p2: sB[1].name, s1:0, s2:0, pts1:0, pts2:0, initialServer:1, done:false, winner:null, table:null }
+      );
+    }
+  }
+  autoAssignTables();
+  saveState(); renderAll();
+};
+
+function advancePlayoffIfReady() {
+  const sf1 = state.matches.find(m => m.stage === "SF1");
+  const sf2 = state.matches.find(m => m.stage === "SF2");
+  if (sf1 && sf2 && sf1.done && sf2.done) {
+    if (!state.matches.find(m => m.stage === "F")) {
+      const l1 = sf1.winner === sf1.p1 ? sf1.p2 : sf1.p1;
+      const l2 = sf2.winner === sf2.p1 ? sf2.p2 : sf2.p1;
+      state.matches.push(
+        { id:"F", stage:"F", label:"Финал (1–2 место)", p1: sf1.winner, p2: sf2.winner, s1:0, s2:0, pts1:0, pts2:0, initialServer:1, done:false, winner:null, table:null },
+        { id:"M3", stage:"M3", label:"За 3-е место (3–4 место)", p1: l1, p2: l2, s1:0, s2:0, pts1:0, pts2:0, initialServer:1, done:false, winner:null, table:null }
+      );
+    }
+  }
+}
+
+function renderPlayoff() {
+  const poMatches = state.matches.filter(m => !["A","B"].includes(m.stage));
+  const area = document.getElementById("playoffMatchesArea");
+  if (!poMatches.length) {
+    area.innerHTML = `<div class="card empty" style="grid-column:1/-1;">Сетка плей-офф ещё не сформирована. Доиграйте группы и нажмите «Сформировать / обновить сетку».</div>`;
+  } else {
+    area.innerHTML = poMatches.map(m => `
+      <div class="po-card">
+        <div class="po-title">
+          <span>${m.label}</span>
+          ${m.done ? `<span class="badge green">Завершён</span>` : (m.table ? `<span class="badge blue">Стол ${m.table}</span>` : `<span class="badge">В очереди</span>`)}
+        </div>
+        <div class="po-line"><span style="${m.winner === m.p1 ? 'color:var(--green);' : ''}">${m.p1}</span><span>${m.s1}</span></div>
+        <div class="po-line"><span style="${m.winner === m.p2 ? 'color:var(--green);' : ''}">${m.p2}</span><span>${m.s2}</span></div>
+      </div>
+    `).join("");
+  }
+
+  // Podium
+  const fin = calcFinance();
+  document.getElementById("podiumPrizeBadge").textContent = `Призовой фонд: ${fin.prize.toLocaleString()} сом`;
+  document.getElementById("codeExample").textContent = `${state.tournamentCode}-P2`;
+
+  const f = state.matches.find(m => m.stage === "F" && m.done);
+  const m3 = state.matches.find(m => m.stage === "M3" && m.done);
+  const places = [
+    { pl:1, title:"🥇 1 место (50%)", name: f ? f.winner : "—" },
+    { pl:2, title:"🥈 2 место (25%)", name: f ? (f.winner === f.p1 ? f.p2 : f.p1) : "—" },
+    { pl:3, title:"🥉 3 место (17%)", name: m3 ? m3.winner : "—" },
+    { pl:4, title:"🏅 4 место (8%)",  name: m3 ? (m3.winner === m3.p1 ? m3.p2 : m3.p1) : "—" }
+  ];
+
+  const pGrid = document.getElementById("podiumGrid");
+  pGrid.innerHTML = places.map(p => {
+    const hrs = fin.bonus[p.pl];
+    const code = `${state.tournamentCode}-P${p.pl}`;
+    return `
+      <div class="podium-card p${p.pl}">
+        <div class="place-tag">${p.title}</div>
+        <div class="winner-name">${p.name}</div>
+        <div class="prize-sum">${fin.prizes[p.pl-1].toLocaleString()} сом</div>
+        <div class="bonus-tag">${hrs > 0 ? `+${hrs} час(а) бесплатно до 17:00` : ""}</div>
+        <div class="cert-code">${hrs > 0 ? `Код: ${code}` : ""}</div>
+      </div>
+    `;
+  }).join("");
+
+  // Certs Log
+  const logEl = document.getElementById("certsLog");
+  const bonusPlaces = places.filter(p => fin.bonus[p.pl] > 0 && p.name !== "—");
+  if (!bonusPlaces.length) {
+    logEl.innerHTML = `<div class="muted">Активных сертификатов на бесплатные часы пока нет (появляются при кассе от 3 000 сом и завершённом плей-офф).</div>`;
+  } else {
+    logEl.innerHTML = bonusPlaces.map(p => {
+      const code = `${state.tournamentCode}-P${p.pl}`;
+      const used = !!state.usedCerts[code];
+      return `
+        <div class="queue-item">
+          <span><strong>${code}</strong> · ${p.name} · +${fin.bonus[p.pl]} ч. до 17:00</span>
+          <button class="btn btn-sm ${used ? 'btn-red' : 'btn-green'}" data-cert="${code}">
+            ${used ? 'ИСПОЛЬЗОВАН' : 'Отметить использованным'}
+          </button>
+        </div>
+      `;
+    }).join("");
+    logEl.querySelectorAll("button").forEach(b => {
+      b.onclick = () => {
+        const c = b.dataset.cert;
+        state.usedCerts[c] = !state.usedCerts[c];
+        saveState(); renderPlayoff();
+      };
+    });
+  }
+}
+
+function renderAll() {
+  renderSetup();
+  renderGroups();
+  renderTables();
+  renderPlayoff();
+}
+
+renderAll();
+</script>
+</body>
+</html>
